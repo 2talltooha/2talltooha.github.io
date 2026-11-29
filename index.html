@@ -28,14 +28,35 @@
   <meta property="og:image:alt" content="Taha El Ghadi. I'm a biology student who builds things for health. Biological Sciences (Honours), University of Guelph.">
   <meta name="twitter:card" content="summary_large_image">
 
-  <meta name="theme-color" content="#FAF8F3">
-  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#060A0D">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 
   <link rel="preload" href="assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
+
+  <!--
+    The zoom animation uses the Three.js library, loaded from the jsDelivr CDN.
+    Nothing is downloaded by this block itself: it only says where the library
+    lives, for when js/journey/boot.js asks for it. That never happens with
+    "reduce motion" on, with motion switched off, or on a data-saver phone.
+    The long codes are fingerprints. If a file ever arrives changed, the
+    browser refuses to run it and the page keeps its still drawings.
+    The README explains how to change the version.
+  -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
+    },
+    "integrity": {
+      "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn",
+      "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+"
+    }
+  }
+  </script>
 
   <script>
     document.documentElement.className = 'js';
@@ -90,6 +111,20 @@
     </defs>
   </svg>
 
+  <!--
+    THE STAGE: the drawing behind the top of the page. It is decoration, so
+    screen readers skip it and it cannot be clicked. The still pictures show
+    first; the animation fades in over them once it has loaded.
+    The pictures are made by tools/make-stills.mjs.
+  -->
+  <div class="stage" id="stage" aria-hidden="true">
+    <img class="still still--hand" src="assets/img/stills/hand.svg" alt="" width="1000" height="1000" decoding="async">
+    <img class="still still--palm" src="assets/img/stills/hand.svg" alt="" width="1000" height="1000" decoding="async">
+    <img class="still still--fibres" data-src="assets/img/stills/fibres.svg" alt="" width="1600" height="1000" decoding="async">
+    <canvas class="stage-canvas" id="stage-canvas"></canvas>
+    <div class="stage-shade"></div>
+  </div>
+
   <!-- ============================== HEADER ============================== -->
   <header class="site-header" id="top">
     <div class="container header-inner">
@@ -104,6 +139,13 @@
           <li><a href="#experience">Experience</a></li>
           <li><a href="#about">About</a></li>
           <li><a href="#contact">Contact</a></li>
+          <!-- Turns the zoom animation off or on. Shown only where the animation can run. -->
+          <li class="nav-motion" id="motion-item" hidden>
+            <button class="motion-toggle" id="motion-toggle" type="button" aria-pressed="false">
+              <span>Motion</span>
+              <span class="motion-state" id="motion-state" aria-hidden="true">Off</span>
+            </button>
+          </li>
           <!-- Appears once you set `resume` in data/projects.js -->
           <li data-site-item="resume" hidden>
             <a class="nav-resume" data-site-link="resume" href="#">Résumé <span class="nowrap">(PDF)</span></a>
@@ -115,32 +157,86 @@
 
   <main id="main">
 
+    <!--
+      THE ZOOM JOURNEY
+      One drawing sits behind this part of the page and zooms in as you scroll:
+      the hand, then the muscle and nerve inside it. Everything you can read is
+      ordinary HTML on top of the drawing. The project cards are built from
+      data/projects.js: a project with `level: "hand"` appears in the hand part.
+    -->
+    <div class="journey" id="journey">
+
     <!-- =============================== HERO =============================== -->
-    <section class="hero" aria-labelledby="hero-title">
+    <section class="hero" id="hero" data-still="hand" aria-labelledby="hero-title">
       <div class="container">
-        <h1 class="hero-title" id="hero-title">
-          <span class="hero-name">Taha El Ghadi</span>
-          <span class="hero-statement">I’m a biology student who builds things for health.</span>
-        </h1>
+        <div class="hero-text">
+          <h1 class="hero-title" id="hero-title">
+            <span class="hero-name">Taha El Ghadi</span>
+            <span class="hero-statement">I’m a biology student who builds things for health.</span>
+          </h1>
 
-        <p class="hero-lead">Second-year Biological Sciences (Honours) at the University of Guelph. I teach myself the electronics and code to build health tools: a radar sleep tracker, a tremor-cancelling stabilizer, a medication agent.</p>
+          <p class="hero-lead">Second-year Biological Sciences (Honours) at the University of Guelph. I teach myself the electronics and code to build health tools: a radar sleep tracker, a tremor-cancelling stabilizer, a medication agent.</p>
 
-        <div class="hero-actions">
-          <a class="btn btn--primary" href="#projects">Projects</a>
-          <a class="btn" href="#research">Research</a>
-          <a class="btn" href="#contact">Contact</a>
-          <!-- Appears once you set `resume` in data/projects.js -->
-          <a class="text-link hero-resume" data-site-link="resume" data-site-item="resume" href="#" hidden>
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>
-            <span>Résumé (PDF)</span>
-          </a>
+          <div class="hero-actions">
+            <a class="btn btn--primary" href="#projects">Projects</a>
+            <a class="btn" href="#research">Research</a>
+            <a class="btn" href="#contact">Contact</a>
+            <!-- Appears once you set `resume` in data/projects.js -->
+            <a class="text-link hero-resume" data-site-link="resume" data-site-item="resume" href="#" hidden>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>
+              <span>Résumé (PDF)</span>
+            </a>
+          </div>
+
+          <!-- Nobody has to scroll through the zoom: this link jumps past it. -->
+          <p class="hero-cue">
+            <span class="cue-mark" aria-hidden="true"></span>
+            <span>Scroll to zoom in</span>
+            <a href="#projects">Skip to projects</a>
+          </p>
+
+          <dl class="facts">
+            <div>
+              <dt>Based in</dt>
+              <dd>Waterloo, Ontario</dd>
+            </div>
+            <div>
+              <dt>Languages</dt>
+              <dd>English, Arabic, French</dd>
+            </div>
+            <div>
+              <dt>Working on now</dt>
+              <dd>An RNA-seq reanalysis and a tremor-cancelling stabilizer, both in progress</dd>
+            </div>
+            <div>
+              <dt>Looking for</dt>
+              <dd>An undergraduate research position</dd>
+            </div>
+          </dl>
         </div>
+      </div>
+    </section>
+
+    <!-- ========================= ZOOM 1 · THE HAND ========================= -->
+    <section class="level" id="level-hand" data-still="palm">
+      <div class="container">
+        <div class="level-stack">
+          <div class="level-slot" data-level="hand"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ZOOM 2 · MUSCLE AND NERVE ===================== -->
+    <section class="level" id="level-signals" data-still="fibres">
+      <div class="container">
+        <div class="level-stack">
+          <div class="level-slot" data-level="signals"></div>
 
         <!--
           The signal trace. It is a drawing, not data: tools/make-trace.mjs
           generates the path (HERO), and the caption says so.
         -->
-        <figure class="trace">
+        <figure class="trace level-panel">
           <div class="trace-plot" role="img" aria-label="A line trace of breathing over 60 seconds: eight regular breaths, a flat pause that lasts 12 seconds, then four deeper recovery breaths.">
             <div class="trace-inner">
               <svg class="trace-grid" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -158,27 +254,15 @@
           </div>
           <figcaption>Fig. 1 · A breathing trace with a 12-second pause, the kind of event <a href="#stillwave">Stillwave</a> looks for. Illustrative, not recorded data.</figcaption>
         </figure>
-
-        <dl class="facts">
-          <div>
-            <dt>Based in</dt>
-            <dd>Waterloo, Ontario</dd>
-          </div>
-          <div>
-            <dt>Languages</dt>
-            <dd>English, Arabic, French</dd>
-          </div>
-          <div>
-            <dt>Working on now</dt>
-            <dd>An RNA-seq reanalysis and a tremor-cancelling stabilizer, both in progress</dd>
-          </div>
-          <div>
-            <dt>Looking for</dt>
-            <dd>An undergraduate research position</dd>
-          </div>
-        </dl>
+        </div>
       </div>
     </section>
+
+    <div class="container">
+      <p class="journey-note">Background drawings are illustrative, not to scale.</p>
+    </div>
+
+    </div>
 
     <!-- ============================= PROJECTS ============================= -->
     <!-- The cards are built from data/projects.js. Edit that file, not this section. -->

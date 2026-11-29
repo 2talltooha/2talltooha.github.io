@@ -4,10 +4,13 @@
   What this file does:
     1. Builds the project cards and the "Smaller tools" grid from data/projects.js
     2. Opens a case study in a panel, with its own address (for example #stillwave)
-    3. Small things: the phone menu, the résumé and Devpost links, the About
+    3. Sets up the zoom at the top of the page: its glass cards, the still
+       pictures behind them and the Motion switch. The animation itself is in
+       js/journey/ and is only loaded when it is going to run.
+    4. Small things: the phone menu, the résumé and Devpost links, the About
        photo, the footer date and the yellow notes you see while previewing
 
-  No libraries. You should not need to edit this file to change content.
+  No libraries in this file. You should not need to edit it to change content.
 */
 (function () {
   'use strict';
@@ -35,7 +38,10 @@
     ['how', 'How it works'],
     ['learned', 'What I learned and limitations'],
   ];
-  var RESERVED_IDS = ['top', 'main', 'projects', 'research', 'experience', 'hackathons', 'about', 'contact', 'case'];
+  var RESERVED_IDS = ['top', 'main', 'projects', 'research', 'experience', 'hackathons', 'about', 'contact', 'case',
+    'stage', 'journey', 'hero', 'level-hand', 'level-signals'];
+  // The parts of the zoom at the top of the page, and the label each one shows.
+  var LEVEL_NAMES = { hand: 'Hand', signals: 'Nerve signals' };
   var PLACEHOLDER = new RegExp('\\[' + 'PLACEHOLDER' + '[^\\]]*\\]', 'g');
 
   var warnings = [];
@@ -251,6 +257,25 @@
     return card;
   }
 
+  // The glass card a project gets in the zoom. Same facts as its card in the
+  // Projects list, without the picture, and the text can be selected.
+  function renderLevelCard(project, number) {
+    var titleId = 'level-title-' + project.id;
+    return el('article', { class: 'level-panel level-card', id: 'level-card-' + project.id, 'aria-labelledby': titleId },
+      el('div', { class: 'level-kicker' },
+        el('span', { class: 'level-name' }, pad(number) + ' \u00B7 ' + LEVEL_NAMES[project.level]),
+        badge(project)),
+      el('h2', { class: 'level-title', id: titleId }, typeset(project.title)),
+      project.context ? el('p', { class: 'card-context', text: project.context }) : null,
+      project.hook ? el('p', { class: 'card-hook', text: project.hook }) : null,
+      noteBox(project.note),
+      roleLine(project.role),
+      tagList(project.tags),
+      el('div', { class: 'level-foot' },
+        el('a', { class: 'text-link level-open', href: '#' + project.id, 'aria-describedby': titleId }, 'Read the case study', icon('i-arrow')),
+        linkRow(project.links, project.title)));
+  }
+
   function renderTool(tool) {
     var foot = el('div', { class: 'tool-foot' }, tagList(tool.tags));
     if (tool.link && tool.link.url) foot.appendChild(linkRow([tool.link], tool.title));
@@ -290,6 +315,9 @@
         return;
       }
       if (!knownStatus(project.status)) warnings.push('"' + project.title + '" has an unknown status, so it shows as In progress.');
+      if (project.level && !Object.prototype.hasOwnProperty.call(LEVEL_NAMES, project.level)) {
+        warnings.push('"' + project.title + '" has level "' + project.level + '", which is not a part of the zoom. It only shows in the Projects list.');
+      }
       byId[project.id] = project;
       projects.push(project);
     });
@@ -548,7 +576,188 @@
     doc.getElementById('small-tools-block').hidden = false;
   }
 
-  // 3. Résumé and Devpost links: shown only once an address is set in the data file.
+  // 3. The zoom at the top of the page.
+  var root = doc.documentElement;
+  var stage = doc.getElementById('stage');
+  var journey = doc.getElementById('journey');
+  var canWatch = 'IntersectionObserver' in window;
+
+  // 3a. A glass card for every project that names a part of the zoom.
+  Array.prototype.forEach.call(doc.querySelectorAll('.level-slot[data-level]'), function (slotNode, slotIndex) {
+    projects.forEach(function (project) {
+      if (project.level === slotNode.getAttribute('data-level')) slotNode.appendChild(renderLevelCard(project, slotIndex + 1));
+    });
+  });
+
+  // 3b. Cards fade in the first time they scroll into view.
+  var panels = doc.querySelectorAll('.level-panel');
+  if (canWatch && panels.length) {
+    root.classList.add('has-reveal');
+    var revealer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-in');
+        revealer.unobserve(entry.target);
+      });
+    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.1 });
+    Array.prototype.forEach.call(panels, function (panel) {
+      revealer.observe(panel);
+    });
+  }
+
+  // 3c. The still pictures and the animation. See the notes in css/style.css, section 14.
+  if (stage && journey) {
+    var MOTION_KEY = 'portfolio-motion';
+    var motionItem = doc.getElementById('motion-item');
+    var motionToggle = doc.getElementById('motion-toggle');
+    var motionState = doc.getElementById('motion-state');
+    var animation = null;        // handed over by js/journey/boot.js once it is running
+    var loadStarted = false;
+    var loadTimer = 0;
+
+    var readSetting = function (store, key) {
+      try {
+        return window[store].getItem(key);
+      } catch (error) {
+        return null;
+      }
+    };
+    var saveSetting = function (store, key, value) {
+      try {
+        window[store].setItem(key, value);
+      } catch (error) { /* private browsing: the choice lasts until the page is closed */ }
+    };
+
+    // The pictures for the later parts are fetched only when they are needed.
+    var loadStills = function () {
+      Array.prototype.forEach.call(stage.querySelectorAll('img[data-src]'), function (image) {
+        image.setAttribute('src', image.getAttribute('data-src'));
+        image.removeAttribute('data-src');
+      });
+    };
+
+    var setMode = function (mode) {
+      root.setAttribute('data-journey', mode);
+      if (mode === 'still') loadStills();
+      if (motionToggle) {
+        motionToggle.setAttribute('aria-pressed', String(mode !== 'still'));
+        motionState.textContent = mode === 'still' ? 'Off' : 'On';
+      }
+    };
+
+    // Modules will not load from a file opened off the disk, and the
+    // animation needs WebGL 2. Without either, the stills are the page.
+    var canAnimate = location.protocol !== 'file:' &&
+      'noModule' in HTMLScriptElement.prototype &&
+      'WebGL2RenderingContext' in window &&
+      !!window.requestAnimationFrame && canWatch;
+
+    // Your own choice comes first, then the device's "reduce motion" and
+    // "data saver" settings. ?motion=off or ?motion=on in the address
+    // overrides all of it for one visit.
+    var wantsMotion = function () {
+      var forced = /[?&]motion=(on|off)\b/.exec(location.search);
+      if (forced) return forced[1] === 'on';
+      var saved = readSetting('localStorage', MOTION_KEY);
+      if (saved === 'on' || saved === 'off') return saved === 'on';
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+      if (navigator.connection && navigator.connection.saveData) return false;
+      if (readSetting('sessionStorage', MOTION_KEY + '-slow')) return false;
+      return true;
+    };
+
+    // "slow" means the device could not keep up; anything else means the
+    // animation cannot run here at all, so the switch is taken away.
+    var motionFailed = function (reason) {
+      window.clearTimeout(loadTimer);
+      if (reason === 'slow') saveSetting('sessionStorage', MOTION_KEY + '-slow', '1');
+      else if (motionItem) motionItem.hidden = true;
+      if (animation) animation.pause();
+      setMode('still');
+    };
+
+    var startMotion = function (insist) {
+      if (animation) {
+        animation.resume(insist);
+        setMode('on');
+        return;
+      }
+      setMode('loading');
+      if (loadStarted) return;
+      loadStarted = true;
+      var script = doc.createElement('script');
+      script.type = 'module';
+      script.src = 'js/journey/boot.js';
+      script.onerror = function () {
+        motionFailed('load');
+      };
+      doc.head.appendChild(script);
+      loadTimer = window.setTimeout(function () {
+        motionFailed('load');
+      }, 20000);
+    };
+
+    // js/journey/boot.js reports back through this.
+    window.PORTFOLIO_JOURNEY = {
+      insist: /[?&]motion=on\b/.test(location.search) || readSetting('localStorage', MOTION_KEY) === 'on',
+      ready: function (controls) {
+        window.clearTimeout(loadTimer);
+        animation = controls;
+        if (root.getAttribute('data-journey') === 'loading') setMode('on');
+        else animation.pause();
+      },
+      failed: motionFailed,
+    };
+
+    // Which still shows: the part of the journey crossing the middle of the screen.
+    if (canWatch) {
+      var stillWatcher = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          stage.setAttribute('data-show', entry.target.getAttribute('data-still'));
+          if (root.getAttribute('data-journey') !== 'on') loadStills();
+        });
+      }, { rootMargin: '-50% 0px -50% 0px' });
+      Array.prototype.forEach.call(journey.querySelectorAll('[data-still]'), function (part) {
+        stillWatcher.observe(part);
+      });
+
+      // Once the journey has scrolled away, the drawing is switched off.
+      new IntersectionObserver(function (entries) {
+        stage.classList.toggle('is-idle', !entries[entries.length - 1].isIntersecting);
+      }).observe(journey);
+    }
+
+    if (motionToggle && canAnimate) {
+      motionItem.hidden = false;
+      motionToggle.addEventListener('click', function () {
+        var turnOn = root.getAttribute('data-journey') === 'still';
+        saveSetting('localStorage', MOTION_KEY, turnOn ? 'on' : 'off');
+        if (turnOn) {
+          window.PORTFOLIO_JOURNEY.insist = true;
+          startMotion(true);
+        } else {
+          window.clearTimeout(loadTimer);
+          if (animation) animation.pause();
+          setMode('still');
+        }
+      });
+    }
+
+    if (canAnimate && wantsMotion()) {
+      // Text first: the animation starts loading after the page has painted.
+      setMode('loading');
+      window.requestAnimationFrame(function () {
+        window.setTimeout(function () {
+          if (root.getAttribute('data-journey') === 'loading') startMotion(false);
+        }, 80);
+      });
+    } else {
+      setMode('still');
+    }
+  }
+
+  // 4. Résumé and Devpost links: shown only once an address is set in the data file.
   ['resume', 'devpost'].forEach(function (key) {
     var url = typeof site[key] === 'string' ? site[key].trim() : '';
     if (!url) return;
@@ -563,7 +772,7 @@
     });
   });
 
-  // 4. About photo.
+  // 5. About photo.
   var photoHolder = doc.getElementById('about-photo');
   if (photoHolder) {
     var photo = site.photo || {};
@@ -580,7 +789,7 @@
     }
   }
 
-  // 5. Phone menu.
+  // 6. Phone menu.
   var toggle = doc.querySelector('.nav-toggle');
   var nav = doc.getElementById('site-nav');
   if (toggle && nav) {
@@ -618,7 +827,7 @@
     }
   }
 
-  // 6. Mark the section you are reading in the menu.
+  // 7. Mark the section you are reading in the menu.
   if (nav && 'IntersectionObserver' in window) {
     var navLinks = Object.create(null);
     Array.prototype.forEach.call(nav.querySelectorAll('a[href^="#"]'), function (link) {
@@ -638,7 +847,7 @@
     });
   }
 
-  // 7. Footer date, taken from when the page file last changed.
+  // 8. Footer date, taken from when the page file last changed.
   var updated = doc.getElementById('last-updated');
   var updatedTime = doc.getElementById('last-updated-time');
   if (updated && updatedTime) {
@@ -650,10 +859,10 @@
     }
   }
 
-  // 8. Open the case study named in the address, if there is one (for example .../#stillwave).
+  // 9. Open the case study named in the address, if there is one (for example .../#stillwave).
   syncWithAddress();
 
-  // 9. Notes for you, shown only on your own computer.
+  // 10. Notes for you, shown only on your own computer.
   if (isLocal) {
     var placeholders = staticPlaceholders + countPlaceholders(data && data.featured) + countPlaceholders(data && data.smallTools);
     var notes = [];

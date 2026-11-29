@@ -35,6 +35,10 @@
     note        Optional highlighted box, shown on the card and in the case study.
     caseStudy   Four parts, each a list of paragraphs. A paragraph that starts
                 with "- " becomes a bullet point.
+    level       Optional. Puts the project on a glass card in the zoom at the
+                top of the page: "hand" (the whole hand) or "signals" (muscle
+                and nerve). Leave it out and the project only appears in the
+                Projects list. It always appears in the Projects list too.
 
   UNFINISHED NOTES
     Unfinished notes can be marked for a yellow highlight. None are in the
@@ -68,6 +72,7 @@ window.PORTFOLIO = {
     {
       id: "stillwave",
       title: "Stillwave",
+      level: "signals",
       status: "shipped",
       statusLabel: "",
       context: "Hack Western 13 · Nov 2026 · Solo",
@@ -143,6 +148,7 @@ window.PORTFOLIO = {
     {
       id: "tremor-stabilizer",
       title: "Tremor-Cancelling Stabilizer",
+      level: "hand",
       status: "progress",
       statusLabel: "",
       context: "In progress · Solo",

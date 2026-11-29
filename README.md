@@ -2,21 +2,21 @@
 
 A single-page personal site: biology student who builds things for health.
 
-Plain HTML, CSS and JavaScript. No build step, no npm packages. Hosts free on GitHub Pages at **https://2talltooha.github.io/**.
+Plain HTML, CSS and JavaScript. No build step, no npm packages. Hosts free on GitHub Pages at **https://2talltooha.github.io/**. The zoom at the top of the page uses Three.js and GSAP, loaded from a CDN only when the animation runs.
 
 ---
 
 ## Preview locally
 
-Double-click `index.html`, or from this folder:
+The zoom is loaded as JavaScript modules, and a browser will not load those from a file opened off the disk. Double-clicking `index.html` still shows the page, with the still drawings instead of the animation. To see the animation, serve the folder:
 
 ```powershell
-python -m http.server 8765 --bind 127.0.0.1
+node tools/serve.mjs
 ```
 
-Then open http://127.0.0.1:8765/
+Then open http://localhost:8770/ . Add `--lan` to reach it from a phone on the same Wi-Fi. `python -m http.server 8765 --bind 127.0.0.1` works too.
 
-On your own computer you will see a yellow bar listing unfinished placeholders and empty picture slots. Visitors never see that bar. Add `?live` to the address to hide it; add `?slots` to force it on.
+On your own computer you will see a yellow bar listing unfinished placeholders and empty picture slots. Visitors never see that bar. Add `?live` to the address to hide it; add `?slots` to force it on. Add `?motion=off` or `?motion=on` to force the still drawings or the animation for one visit.
 
 ---
 
@@ -119,7 +119,8 @@ Demo GIFs and short `.mp4` / `.webm` clips work in gallery slots (keep GIFs unde
 ├── sitemap.xml
 ├── .nojekyll           # tell GitHub Pages not to run Jekyll
 ├── css/style.css
-├── js/main.js          # renders projects + case-study panel
+├── js/main.js          # renders projects, case studies, the Motion switch
+├── js/journey/         # the zoom animation (only downloaded when it runs)
 ├── data/projects.js    # ← edit this to add projects
 ├── assets/
 │   ├── favicon.svg
@@ -128,21 +129,33 @@ Demo GIFs and short `.mp4` / `.webm` clips work in gallery slots (keep GIFs unde
 │   └── img/
 │       ├── og-image.png
 │       ├── projects/   # drop project photos here
-│       └── about/      # drop the optional portrait here
+│       ├── about/      # drop the optional portrait here
+│       └── stills/     # still drawings for the zoom, written by tools/make-stills.mjs
 └── tools/
-    ├── make-trace.mjs  # regenerates the hero signal paths
+    ├── make-trace.mjs  # regenerates the breathing-trace paths
+    ├── make-stills.mjs # regenerates the zoom's still drawings
     ├── make-icons.mjs  # regenerates favicon + OG image
+    ├── serve.mjs       # local preview server
+    ├── shoot.mjs       # headless screenshots, for checking the zoom
     └── og-image.html
 ```
 
 ---
 
+## The zoom
+
+Scrolling the top of the page pushes the camera from a line drawing of a hand into the muscle and nerve. The text, cards and links are ordinary HTML on top of one fixed canvas. Nothing about the projects is drawn into the picture.
+
+- **Motion off.** The header has a Motion switch once the animation can run. "Reduce motion", a data-saver connection, or a phone that cannot keep the frame rate up all get the still drawings instead, and the 3D libraries are not downloaded. The choice is remembered on this browser.
+- **Stills.** `node tools/make-stills.mjs` rewrites `assets/img/stills/` from `js/journey/shapes.js`. Run it after changing a drawing. It prints the palm position the CSS needs (`--palm-x` and `--palm-y` in `css/style.css`).
+- **Libraries.** Three.js 0.187.0 (`three.module.js` and `three.core.js`) and GSAP 3.15.1 (`gsap.min.js` and `ScrollTrigger.min.js`), pinned in `index.html` and `js/journey/boot.js`. Each file has a sha384 fingerprint, so a file that arrives changed is refused and the still drawings stay. To move to a newer version: change the version in those two places, download the files, recompute `sha384` (base64), and replace the fingerprints. There is no build step.
+
 ## Design notes
 
-- Palette: paper `#FAF8F3`, ink `#1B1D1A`, muted `#5A5F58`, accent `#1F6F54` (bottle green).
+- Palette: paper `#060A0D`, ink `#E8F1F2`, muted `#93A4A8`, accent `#4FE3D4`.
 - Type: Source Serif 4 for text, IBM Plex Mono for labels and tags (self-hosted, SIL Open Font License; licence texts sit in `assets/fonts/`).
 - Case studies open in a panel with a shareable hash, e.g. `https://2talltooha.github.io/#stillwave`.
-- The hero waveform is illustrative, not recorded data. Caption says so.
+- The hand, the muscle and the breathing trace are illustrative, not to scale and not recorded data. The page says so.
 
 ---
 

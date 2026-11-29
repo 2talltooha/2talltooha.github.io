@@ -52,7 +52,7 @@ window.PORTFOLIO = {
   site: {
     // Put your résumé PDF in the assets folder, then write its path here,
     // for example "assets/Taha-El-Ghadi-Resume.pdf".
-    resume: "assets/Taha-El-Ghadi-Resume.pdf",
+    resume: "assets/Taha_El_Ghadi_Resume_Web.pdf",
     // The address of your Devpost profile, for example "https://devpost.com/yourname".
     devpost: "https://devpost.com/2talltooha",
     // Optional photo for the About section. Save a portrait as
@@ -71,7 +71,7 @@ window.PORTFOLIO = {
       status: "shipped",
       statusLabel: "",
       context: "Hack Western 13 · Nov 2026 · Solo",
-      hook: "A bedside orb that tracks breathing during sleep with 60 GHz radar and flags possible pauses, with nothing to wear and no camera.",
+      hook: "A bedside orb that tracks breathing during sleep with 60 GHz radar and flags possible pauses, with nothing to wear and no camera. It advanced through all three judging rounds at Hack Western 13.",
       role: "Built solo: the wiring, ESP32 firmware, FastAPI server, detection logic, web dashboard and 3D-printed orb. It made it through all three judging rounds.",
       tags: ["ESP32", "60 GHz mmWave radar", "C++ (Arduino)", "Python", "FastAPI"],
       links: [
@@ -141,45 +141,45 @@ window.PORTFOLIO = {
 
     /* ------------------------------------------------------------------ */
     {
-      id: "tremor-sensor",
-      title: "Wearable tremor measurement device",
+      id: "tremor-stabilizer",
+      title: "Tremor-Cancelling Stabilizer",
       status: "progress",
       statusLabel: "",
-      context: "Self-directed · 2026 · Solo",
-      hook: "In progress. A wrist or hand wearable designed to measure tremor: an ESP32 samples motion at 100 Hz and runs an FFT on the device.",
-      role: "Solo. The design and the firmware sketch. No validation results yet.",
-      tags: ["ESP32", "MPU-6500 IMU", "OLED", "C++", "FFT"],
+      context: "In progress · Solo",
+      hook: "In progress. ESP32 firmware that fuses IMU accelerometer and gyro data and applies a 4th-order Butterworth low-pass filter to remove 4-8 Hz hand tremor before driving a servo. Proof of concept for a bench-mounted assistive soldering arm for people with tremor.",
+      role: "Solo. In progress.",
+      tags: ["ESP32", "C++", "MPU-6500 IMU", "OLED", "Python", "NumPy", "Matplotlib"],
       links: [
-        { label: "GitHub", url: "" },
+        { label: "GitHub", url: "https://github.com/2talltooha/tremor-stabilizer" },
       ],
       image: {
-        src: "",
-        alt: "The tremor device prototype: an ESP32, a motion sensor and an OLED display.",
+        src: "assets/img/projects/tremor-stabilizer.png",
+        alt: "Python simulation of a 4th-order Butterworth low-pass filter cutting a 5 Hz tremor.",
       },
       gallery: [
-        { src: "", alt: "", caption: "" },
+        {
+          src: "assets/img/projects/tremor-stabilizer.png",
+          alt: "Python simulation of a 4th-order Butterworth low-pass filter cutting a 5 Hz tremor.",
+          caption: "Python simulation. 32 dB reduction of a 5 Hz tremor, about 200 ms lag. Not a hardware result.",
+        },
       ],
-      note: {
-        label: "Method note",
-        text: "Planned validation uses a known-frequency vibration source, not people. No results yet. Research on human subjects needs ethics approval.",
-      },
       caseStudy: {
         problem: [
-          "I want a number for tremor frequency from a wearable I can build myself, before any claim about how accurate it is.",
+          "In progress. A proof of concept for a bench-mounted assistive soldering arm for people with tremor.",
         ],
         built: [
-          "In progress. It is meant to be worn on the wrist or hand. The design is an ESP32 with an MPU-6500 accelerometer and a small OLED.",
+          "ESP32 firmware that fuses MPU-6500 accelerometer and gyro data, then applies a 4th-order Butterworth low-pass filter to remove 4-8 Hz hand tremor before driving a servo.",
         ],
         how: [
-          "The design samples at 100 Hz and runs an FFT on the ESP32, with a Hann window and a peak search from 3 to 15 Hz. The peak is shown on the OLED.",
+          "The filter is validated in a Python simulation: 32 dB reduction of a 5 Hz tremor, with about 200 ms of lag. I also built serial data logging and spectral analysis (Welch PSD) tools for hardware testing.",
         ],
         learned: [
-          "Validation is planned against a known-frequency vibration source. I have no results to report.",
+          "Those numbers are from the simulation, not from the servo on the bench. The hardware test tools are built. The arm is not finished.",
         ],
       },
     },
 
-    /* ------------------------------------------------------------------ */
+        /* ------------------------------------------------------------------ */
     {
       id: "rnaseq-reanalysis",
       title: "RNA-seq reanalysis",
@@ -256,12 +256,6 @@ window.PORTFOLIO = {
     Fields: title, text, tags, link (url: "" hides the link).
   */
   smallTools: [
-    {
-      title: "TicketScout",
-      text: "Watches resale prices for one World Cup match through the SeatGeek API, converts them to all-in Canadian dollars and alerts me by desktop notification, sound and phone push when the cheapest ticket drops below my target. It only monitors. I buy by hand.",
-      tags: ["Python", "SeatGeek API", "SQLite"],
-      link: { label: "GitHub", url: "" },
-    },
     {
       title: "StudyLock",
       text: "Started as a Windows app that closes distracting programs until I finish a study task. StudyLock adds my phone: opening a distracting app there pings the PC, which escalates from a warning to an alarm to a timed lock.",

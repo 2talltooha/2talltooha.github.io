@@ -251,8 +251,10 @@ async function main() {
       const file = join(options.out, `${options.name}-${String(index + 1).padStart(2, '0')}.png`);
       await writeFile(file, Buffer.from(shot.data, 'base64'));
       const zoom = await session.evaluate("document.getElementById('stage') ? (document.getElementById('stage').dataset.zoom || '') : ''");
+      const mag = await session.evaluate("document.getElementById('stage') ? (document.getElementById('stage').dataset.mag || '') : ''");
       let line = `${file}  scrollY=${Math.round(top)}`;
       if (zoom) line += `  zoom=${zoom}`;
+      if (mag) line += `  mag=${mag}`;
       if (options.fps) line += `  frames=${await session.evaluate(FRAME_PROBE, true)}`;
       console.log(line);
     }

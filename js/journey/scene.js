@@ -8,8 +8,10 @@
     3  the camera has settled on one neuron (the Aegis card)
   Later levels extend the same line: DNA at 4.
 
-  z follows the page scroll. Between those marks the magnification eases, and
-  the value itself eases a little behind the scroll so it never steps.
+  z follows the page scroll in a straight line between those marks, so halfway
+  down a section the camera is halfway through that move. The magnification
+  slows as a card arrives, once, and ScrollTrigger scrub trails the scroll by
+  a short amount. Nothing snaps to a whole level.
 
   The pictures are the same shapes as the still SVGs (shapes.js), so the
   drawing the canvas fades in over is the drawing it replaces. Line widths
@@ -345,13 +347,21 @@ const smoother = (value, from, to) => {
   return t * t * (3 - 2 * t);
 };
 
-function lnOf(z, ease) {
+// Slows the zoom onto a card and away from it. The ends keep moving: a plain
+// in-out curve stops dead, and stacking two of them was the jump between levels.
+// Halfway in is halfway out, so the midpoint of a section is the midpoint of the zoom.
+function settle(t) {
+  const curved = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+  return curved * 0.65 + t * 0.35;
+}
+
+function lnOf(z) {
   if (z <= LN_KEYS[0].z) return LN_KEYS[0].ln;
   for (let i = 1; i < LN_KEYS.length; i++) {
     const a = LN_KEYS[i - 1];
     const b = LN_KEYS[i];
     if (z <= b.z) {
-      const t = ease((z - a.z) / (b.z - a.z));
+      const t = settle((z - a.z) / (b.z - a.z));
       return a.ln + (b.ln - a.ln) * t;
     }
   }
@@ -738,9 +748,7 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     finalMaterial.uniforms.uAspect.value = cssW / cssH;
   }
 
-  const ease = gsap.parseEase('power2.inOut');
   const state = { z: 0 };
-  const glide = gsap.quickTo(state, 'z', { duration: 0.55, ease: 'power3.out' });
   let scrollKeys = [
     { y: 0, z: 0 },
     { y: 1, z: 1 },
@@ -749,8 +757,9 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     { y: 4, z: 3.14 },
   ];
 
-  function measureScroll() {
-    const top = journey.getBoundingClientRect().top + window.scrollY;
+  function measureScroll(bounds) {
+    const top = bounds ? bounds.start : journey.getBoundingClientRect().top + window.scrollY;
+    const end = bounds ? bounds.end : top + Math.max(1, journey.offsetHeight - (window.innerHeight || 1));
     const view = window.innerHeight || 1;
     const centre = (node) => {
       if (!node) return top;
@@ -765,25 +774,22 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
       { y: centre(handCard), z: 1 },
       { y: centre(signalCard), z: 2 },
       { y: centre(neuronCard), z: 3 },
-      { y: top + journey.offsetHeight, z: 3.14 },
+      { y: end, z: 3.14 },
     ];
   }
 
+  // Straight line between the marks. The slowdown lives in the magnification,
+  // not here, so this number is not rounded and not eased a second time.
   function zForScroll(y) {
     if (y <= scrollKeys[0].y) return scrollKeys[0].z;
     for (let i = 1; i < scrollKeys.length; i++) {
       const span = scrollKeys[i].y - scrollKeys[i - 1].y;
       if (y <= scrollKeys[i].y || i === scrollKeys.length - 1) {
         const t = span > 1 ? clamp((y - scrollKeys[i - 1].y) / span, 0, 1) : 0;
-        return scrollKeys[i - 1].z + (scrollKeys[i].z - scrollKeys[i - 1].z) * ease(t);
+        return scrollKeys[i - 1].z + (scrollKeys[i].z - scrollKeys[i - 1].z) * t;
       }
     }
     return scrollKeys[scrollKeys.length - 1].z;
-  }
-
-  function snapZ() {
-    const next = zForScroll(window.scrollY);
-    glide(next, next);
   }
 
   let playing = true;
@@ -823,21 +829,34 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
   });
 
   let onScreen = true;
-  const journeyTrigger = ScrollTrigger.create({
-    trigger: journey,
-    start: 'top bottom',
-    end: 'bottom top',
-    onToggle(self) {
-      onScreen = self.isActive;
+  // scrub: 1 follows the scroll and takes a second to catch up. The linked
+  // value is linear; z is read off that, so reversing the scroll reverses the zoom.
+  const scrubbed = { p: 0 };
+  const journeyTween = gsap.to(scrubbed, {
+    p: 1,
+    ease: 'none',
+    scrollTrigger: {
+      trigger: journey,
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: 1,
+      invalidateOnRefresh: true,
+      onToggle(self) {
+        onScreen = self.isActive;
+      },
+      onRefresh(self) {
+        measureScroll(self);
+        measureFrame();
+        const y = self.start + scrubbed.p * (self.end - self.start);
+        state.z = zForScroll(y);
+        if (playing) placeCards();
+      },
     },
-    onUpdate(self) {
-      glide(zForScroll(self.scroll()));
-    },
-    onRefresh() {
-      measureScroll();
-      measureFrame();
-      snapZ();
-      if (playing) placeCards();
+    onUpdate() {
+      const trigger = this.scrollTrigger;
+      if (!trigger) return;
+      const y = trigger.start + scrubbed.p * (trigger.end - trigger.start);
+      state.z = zForScroll(y);
     },
   });
 
@@ -848,10 +867,6 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     pointer.ty = (event.clientY / window.innerHeight) * 2 - 1;
   };
   window.addEventListener('pointermove', onPointer, { passive: true });
-  // ScrollTrigger updates z while its trigger is on screen. This covers the
-  // same scroll when the trigger has not refreshed yet.
-  const onScroll = () => glide(zForScroll(window.scrollY));
-  window.addEventListener('scroll', onScroll, { passive: true });
 
   let gaveUp = false;
   let badWindows = 0;
@@ -931,11 +946,11 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
   }
 
   function draw() {
-    const ln = lnOf(state.z, ease);
+    const ln = lnOf(state.z);
     const handScale = frame.s0 * Math.exp(ln);
     const fibreScale = Math.exp(ln - 4.4);
     const neuronScale = Math.exp(ln - 7);
-    const handT = ease(clamp(state.z, 0, 1));
+    const handT = settle(clamp(state.z, 0, 1));
     const spin = tier === 'desktop';
     placeGroup(hand.group, handScale, handLevel.target[0] * handT, handLevel.target[1] * handT, spin);
     placeGroup(fibres.group, fibreScale, fibreLevel.target[0], fibreLevel.target[1], spin);
@@ -945,22 +960,23 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     const handPx = (cssH * 0.5 * hand.group.scale.x) / handLevel.still.unit;
     const fibrePx = (cssH * 0.5 * fibres.group.scale.x) / fibreLevel.still.unit;
     const neuronPx = (cssH * 0.5 * neuron.group.scale.x) / neuronLevel.still.unit;
-    const handOpacity = 1 - smoother(ln, 1.0, 2.35);
-    const fibreOpacity = smoother(ln, 1.05, 2.7) * (1 - smoother(ln, 5.05, 6.4));
-    const neuronOpacity = smoother(ln, 5.15, 6.55);
+    const handOpacity = 1 - smoother(ln, 1.6, 3.8);
+    const fibreOpacity = smoother(ln, 1.15, 3.4) * (1 - smoother(ln, 5.0, 6.7));
+    const neuronOpacity = smoother(ln, 4.7, 6.6);
     const time = elapsed;
     stage.dataset.zoom = state.z.toFixed(2);
+    stage.dataset.mag = ln.toFixed(2);
 
     hand.lines.material.uniforms.uPxPerUnit.value = handPx;
-    hand.lines.material.uniforms.uBlur.value = smoother(ln, 0.9, 2.2);
+    hand.lines.material.uniforms.uBlur.value = smoother(ln, 1.4, 3.6);
     hand.lines.material.uniforms.uOpacity.value = handOpacity;
     hand.lines.material.uniforms.uTime.value = time;
     fibres.lines.material.uniforms.uPxPerUnit.value = fibrePx;
-    fibres.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(ln, 1.15, 3.1), smoother(ln, 5.0, 6.35));
+    fibres.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(ln, 1.4, 3.5), smoother(ln, 5.1, 6.6));
     fibres.lines.material.uniforms.uOpacity.value = fibreOpacity;
     fibres.lines.material.uniforms.uTime.value = time;
     neuron.lines.material.uniforms.uPxPerUnit.value = neuronPx;
-    neuron.lines.material.uniforms.uBlur.value = 1 - smoother(ln, 5.2, 6.7);
+    neuron.lines.material.uniforms.uBlur.value = 1 - smoother(ln, 4.9, 6.6);
     neuron.lines.material.uniforms.uOpacity.value = neuronOpacity;
     neuron.lines.material.uniforms.uTime.value = time;
     if (fibres.bands) {
@@ -1012,8 +1028,7 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
   if (observer) observer.observe(stage);
 
   resize();
-  measureScroll();
-  snapZ();
+  measureScroll(journeyTween.scrollTrigger);
   placeCards();
   draw();
   gsap.ticker.add(tick);
@@ -1049,6 +1064,6 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     z() {
       return state.z;
     },
-    stop: journeyTrigger,
+    stop: journeyTween.scrollTrigger,
   };
 }

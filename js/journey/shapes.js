@@ -838,6 +838,21 @@ export function buildFibres() {
    signal of this neuron alone.
    ------------------------------------------------------------------------ */
 
+// The cell body and its nucleus, shared by the neuron and the nucleus level
+// so the nucleus the camera flies into is the one drawn in the neuron.
+const SOMA = [-1.22, 0.04];
+const SOMA_RX = 0.4;
+const SOMA_RY = 0.33;
+const NUCLEUS_CENTRE = [SOMA[0] - 0.03, SOMA[1] + 0.015];
+const somaOutline = (count) => ellipse(SOMA, SOMA_RX, SOMA_RY, 0.2, count, [0.035, 0.6, 0.025, 1.4]);
+const nuclearOutline = (count, grow = 1) => ellipse(NUCLEUS_CENTRE, 0.125 * grow, 0.105 * grow, 0.5, count);
+const nucleolusOutline = (count, grow = 1) => ellipse([SOMA[0] + 0.02, SOMA[1] + 0.04], 0.032 * grow, 0.028 * grow, 0, count);
+const compactNeuron = (point) => [point[0] * 0.36, point[1] * 0.44];
+
+// How much further the camera zooms from the neuron to the nucleus, as a
+// natural log. At this zoom the nucleus fills most of the screen height.
+export const NUCLEUS_ZOOM = 2.85;
+
 export function buildNeuron() {
   const rng = makeRng(41);
   const lines = [];
@@ -857,12 +872,11 @@ export function buildNeuron() {
     });
   };
 
-  const SOMA = [-1.22, 0.04];
-  const somaRx = 0.4;
-  const somaRy = 0.33;
-  push('soma', ellipse(SOMA, somaRx, somaRy, 0.2, 52, [0.035, 0.6, 0.025, 1.4]), { closed: true, z: 0.01 });
-  push('nucleus', ellipse([SOMA[0] - 0.03, SOMA[1] + 0.015], 0.125, 0.105, 0.5, 28), { closed: true, z: 0.02 });
-  push('nucleus', ellipse([SOMA[0] + 0.02, SOMA[1] + 0.04], 0.032, 0.028, 0, 12), { closed: true, z: 0.03 });
+  const somaRx = SOMA_RX;
+  const somaRy = SOMA_RY;
+  push('soma', somaOutline(52), { closed: true, z: 0.01 });
+  push('nucleus', nuclearOutline(28), { closed: true, z: 0.02 });
+  push('nucleus', nucleolusOutline(12), { closed: true, z: 0.03 });
 
   // Dendrites leave the cell body and split. They stay off the axon, which
   // runs out of the right side.
@@ -964,7 +978,7 @@ export function buildNeuron() {
   });
 
   // Pull the whole cell in so the soma, the axon and the synapse fit beside the card.
-  const compact = (point) => [point[0] * 0.36, point[1] * 0.44];
+  const compact = compactNeuron;
   lines.forEach((line) => {
     line.points = line.points.map(compact);
   });
@@ -987,6 +1001,8 @@ export function buildNeuron() {
     lines,
     bands: [],
     target,
+    // Where the nucleus sits, so the camera can turn from the axon into it.
+    body: compact(NUCLEUS_CENTRE),
     fade: null,
     still: {
       width: 1600,
@@ -1034,6 +1050,153 @@ function offsetCurve(points, distance) {
 }
 
 /* ------------------------------------------------------------------------
+   LEVEL 3: THE NUCLEUS
+   Inside the cell. An envelope, pores, a nucleolus, and chromatin that is
+   not yet a helix. The helix is the next level.
+   ------------------------------------------------------------------------ */
+
+export function buildNucleus() {
+  const rng = makeRng(19);
+  const lines = [];
+  const push = (kind, points, options = {}) => {
+    if (!points || points.length < 2) return;
+    const fade = options.alpha == null ? 1 : options.alpha;
+    lines.push({
+      kind,
+      closed: !!options.closed,
+      z: options.z || 0,
+      alpha: points.map(() => fade),
+      points,
+      pulse: null,
+      hot: false,
+      stillOnly: !!options.stillOnly,
+    });
+  };
+
+  // The neuron's own outlines, moved so the nucleus is at the origin and
+  // enlarged by the zoom between the two levels. At the hand-over the two
+  // drawings sit on top of each other.
+  const grow = Math.exp(NUCLEUS_ZOOM);
+  const middle = compactNeuron(NUCLEUS_CENTRE);
+  const local = (points) => points.map((point) => {
+    const p = compactNeuron(point);
+    return [(p[0] - middle[0]) * grow, (p[1] - middle[1]) * grow];
+  });
+
+  // The cell membrane is far outside the frame here. The still keeps a trace of it.
+  push('membrane', local(somaOutline(96)), { closed: true, z: -0.02, alpha: 0.45, stillOnly: true });
+  const outer = local(nuclearOutline(96));
+  push('envelope', outer, { closed: true, z: 0.02 });
+  push('envelope', local(nuclearOutline(88, 0.9)), { closed: true, z: 0.015, alpha: 0.7 });
+
+  // Pores sit in the envelope, between the two membranes.
+  for (let i = 0; i < 12; i++) {
+    const index = Math.round((i / 12) * outer.length + 3) % outer.length;
+    const at = outer[index].map((v) => v * 0.95);
+    const ang = Math.atan2(at[1], at[0]);
+    push('pore', ellipse(at, 0.022, 0.034, ang, 12), { closed: true, z: 0.03 });
+  }
+
+  push('nucleolus', local(nucleolusOutline(36)), { closed: true, z: 0.04 });
+  push('nucleolus', local(nucleolusOutline(16, 0.38)), { closed: true, z: 0.05, alpha: 0.8 });
+
+  // One strand runs through the middle: the helix of the next level grows out of it.
+  push('chromatin', spline([[-0.42, -0.2], [-0.2, 0.04], [0, 0], [0.18, -0.06], [0.36, 0.1]], 0.008), { z: 0.01 });
+
+  // Loose chromatin: slow, looping threads that stay inside the envelope and
+  // clear of the nucleolus. The spacing is fine because the camera gets close.
+  const nucleolus = local([[SOMA[0] + 0.02, SOMA[1] + 0.04]])[0];
+  for (let n = 0; n < 8; n++) {
+    const raw = [];
+    const start = (n / 8) * Math.PI * 2 + rng() * 0.6;
+    let x = Math.cos(start) * (0.2 + rng() * 0.3);
+    let y = Math.sin(start) * (0.2 + rng() * 0.3);
+    let heading = rng() * Math.PI * 2;
+    for (let i = 0; i < 14; i++) {
+      raw.push([x, y]);
+      heading += (rng() - 0.5) * 1.1;
+      // Turn back toward the middle near the envelope or the nucleolus.
+      const r = Math.hypot(x, y);
+      const near = Math.hypot(x - nucleolus[0], y - nucleolus[1]);
+      let want = null;
+      if (r > 0.5) want = Math.atan2(-y, -x);
+      else if (near < 0.3) want = Math.atan2(y - nucleolus[1], x - nucleolus[0]);
+      if (want != null) {
+        const off = Math.atan2(Math.sin(want - heading), Math.cos(want - heading));
+        heading += clamp(off, -0.7, 0.7);
+      }
+      x += Math.cos(heading) * 0.075;
+      y += Math.sin(heading) * 0.075;
+    }
+    push('chromatin', spline(raw, 0.008), { z: 0.01, alpha: 0.85 });
+  }
+
+  return {
+    id: 'nucleus',
+    lines,
+    bands: [],
+    target: [0, 0],
+    fade: null,
+    still: { width: 1600, height: 1000, centre: [1184, 500], unit: 460 },
+  };
+}
+
+/* ------------------------------------------------------------------------
+   LEVEL 4: DNA
+   A short double helix. The scene spins it around its axis. The still is
+   one frozen turn of the same drawing.
+   ------------------------------------------------------------------------ */
+
+export function buildDNA() {
+  const lines = [];
+  const push = (kind, points, options = {}) => {
+    if (!points || points.length < 2) return;
+    const fade = options.alpha == null ? 1 : options.alpha;
+    lines.push({
+      kind,
+      closed: false,
+      z: options.z || 0,
+      alpha: points.map(() => fade),
+      points,
+      pulse: null,
+      hot: false,
+      stillOnly: false,
+    });
+  };
+
+  const length = 1.15;
+  const radius = 0.24;
+  const turns = 2.75;
+  const steps = Math.round(turns * 28);
+  const strand = (phase) => {
+    const points = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const ang = phase + t * turns * Math.PI * 2;
+      points.push([(t - 0.5) * length, Math.cos(ang) * radius, Math.sin(ang) * radius]);
+    }
+    return points;
+  };
+
+  const front = strand(0.4);
+  const back = strand(0.4 + Math.PI);
+  push('helix', front, { z: 0.02 });
+  push('helix', back, { z: 0.02, alpha: 0.72 });
+  for (let i = 2; i < steps - 1; i += 4) {
+    push('rung', [front[i], back[i]], { alpha: 0.8 });
+  }
+
+  return {
+    id: 'dna',
+    lines,
+    bands: [],
+    target: [0, 0],
+    fade: null,
+    still: { width: 1600, height: 1000, centre: [1184, 500], unit: 460 },
+  };
+}
+
+/* ------------------------------------------------------------------------
    How each kind of line is drawn. Shared by the animation and the stills.
      width: core width in CSS pixels      glow: brightness, 0 to 1
      tone:  0 = teal, 1 = pale cyan-white
@@ -1061,10 +1224,18 @@ export const LINE_STYLES = {
   dendrite: { width: 1.05, glow: 0.5, tone: 0.3 },
   spike: { width: 2.4, glow: 1, tone: 0, colour: '#FF58D0' },
   post: { width: 1.05, glow: 0.4, tone: 0.12 },
+  envelope: { width: 1.35, glow: 0.65, tone: 0.18 },
+  chromatin: { width: 0.85, glow: 0.4, tone: 0.32 },
+  pore: { width: 1.0, glow: 0.55, tone: 0.5 },
+  nucleolus: { width: 1.15, glow: 0.6, tone: 0.25 },
+  helix: { width: 1.3, glow: 0.9, tone: 0.55 },
+  rung: { width: 0.75, glow: 0.4, tone: 0.12 },
 };
 
 export const LEVEL_BUILDERS = {
   hand: buildHand,
   fibres: buildFibres,
   neuron: buildNeuron,
+  nucleus: buildNucleus,
+  dna: buildDNA,
 };

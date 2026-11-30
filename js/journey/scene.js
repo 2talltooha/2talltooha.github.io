@@ -6,7 +6,8 @@
     1  the camera has settled on the base of the thumb (the tremor card)
     2  the camera has settled on the muscle and the nerve (the Stillwave card)
     3  the camera has settled on one neuron (the Aegis card)
-  Later levels extend the same line: DNA at 4.
+    4  the camera has settled on the nucleus
+    5  the camera has settled on the DNA helix (LocalJobScout and the RNA-seq card)
 
   z follows the page scroll in a straight line between those marks, so halfway
   down a section the camera is halfway through that move. The magnification
@@ -43,18 +44,25 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import { LEVEL_BUILDERS, LINE_STYLES, makeRng } from './shapes.js';
+import { LEVEL_BUILDERS, LINE_STYLES, NUCLEUS_ZOOM, makeRng } from './shapes.js';
 
 const FOV = 30;
 const CAMERA_Z = 1 / Math.tan((FOV * Math.PI) / 360);
 
 // Magnification (as a natural log) at each z mark. 0.62 is ln(1.86), and
-// 1.86 is the still picture's zoom on the palm, so the two match.
+// 1.86 is the still picture's zoom on the palm, so the two match. The
+// nucleus mark comes from shapes.js, where the nucleus is drawn to line up
+// with the neuron's own nucleus at exactly that zoom.
+const LN_NEURON = 7;
+const LN_NUCLEUS = LN_NEURON + NUCLEUS_ZOOM;
+const LN_DNA = LN_NUCLEUS + 2.2;
 const LN_KEYS = [
   { z: 0, ln: 0 },
   { z: 1, ln: 0.62 },
   { z: 2, ln: 4.4 },
-  { z: 3, ln: 7 },
+  { z: 3, ln: LN_NEURON },
+  { z: 4, ln: LN_NUCLEUS },
+  { z: 5, ln: LN_DNA },
 ];
 
 const TEAL = [0.184, 0.827, 0.788];
@@ -390,9 +398,10 @@ function additiveMaterial(uniforms, vertexShader, fragmentShader) {
 }
 
 function pushVertex(buffers, point, prev, next, side, arc, params, pulse, alpha, z, hot) {
-  buffers.position.push(point[0], point[1], z);
-  buffers.prev.push(prev[0], prev[1], z);
-  buffers.next.push(next[0], next[1], z);
+  const depth = (p) => (p[2] || 0) + z;
+  buffers.position.push(point[0], point[1], depth(point));
+  buffers.prev.push(prev[0], prev[1], depth(prev));
+  buffers.next.push(next[0], next[1], depth(next));
   buffers.side.push(side);
   buffers.arc.push(arc);
   buffers.params.push(params[0], params[1], params[2], params[3]);
@@ -556,6 +565,8 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
   const handLevel = LEVEL_BUILDERS.hand();
   const fibreLevel = LEVEL_BUILDERS.fibres();
   const neuronLevel = LEVEL_BUILDERS.neuron();
+  const nucleusLevel = LEVEL_BUILDERS.nucleus();
+  const dnaLevel = LEVEL_BUILDERS.dna();
   const handUnit = handLevel.still.unit / handLevel.still.height;
 
   const sharedColour = { uTeal: { value: TEAL }, uPale: { value: PALE }, uHot: { value: HOT } };
@@ -606,18 +617,27 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
   neuron.group.add(neuron.lines.mesh);
   scene.add(neuron.group);
 
+  const nucleus = { group: new Group(), lines: makeLines(nucleusLevel), level: nucleusLevel };
+  nucleus.group.add(nucleus.lines.mesh);
+  scene.add(nucleus.group);
+
+  const dna = { group: new Group(), lines: makeLines(dnaLevel), level: dnaLevel };
+  dna.group.add(dna.lines.mesh);
+  scene.add(dna.group);
+
   const dustSeeds = new Float32Array(dustCount * 3);
   const dustRng = makeRng(71);
   for (let i = 0; i < dustSeeds.length; i++) dustSeeds[i] = dustRng();
   const dustGeo = new BufferGeometry();
   dustGeo.setAttribute('position', new BufferAttribute(new Float32Array(dustCount * 3), 3));
   dustGeo.setAttribute('aSeed', new BufferAttribute(dustSeeds, 3));
+  const dustBase = tier === 'phone' ? 0.45 : 0.7;
   const dustMaterial = additiveMaterial({
     uAnchor: { value: new Vector2() },
     uLn: { value: 0 },
     uTime: { value: 0 },
     uPixelRatio: { value: 1 },
-    uOpacity: { value: tier === 'phone' ? 0.45 : 0.7 },
+    uOpacity: { value: dustBase },
     uTeal: sharedColour.uTeal,
   }, DUST_VERT, DUST_FRAG);
   const dust = new Points(dustGeo, dustMaterial);
@@ -746,17 +766,21 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     hand.lines.material.uniforms.uViewport.value.set(cssW, cssH);
     fibres.lines.material.uniforms.uViewport.value.set(cssW, cssH);
     neuron.lines.material.uniforms.uViewport.value.set(cssW, cssH);
+    nucleus.lines.material.uniforms.uViewport.value.set(cssW, cssH);
+    dna.lines.material.uniforms.uViewport.value.set(cssW, cssH);
     dustMaterial.uniforms.uPixelRatio.value = ratio;
     finalMaterial.uniforms.uAspect.value = cssW / cssH;
   }
 
-  const state = { z: 0 };
+  const state = { z: 0, handBack: 0 };
   let scrollKeys = [
     { y: 0, z: 0 },
     { y: 1, z: 1 },
     { y: 2, z: 2 },
     { y: 3, z: 3 },
-    { y: 4, z: 3.14 },
+    { y: 4, z: 4 },
+    { y: 5, z: 5 },
+    { y: 6, z: 5.12 },
   ];
 
   function measureScroll(bounds) {
@@ -771,12 +795,16 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     const handCard = document.querySelector('#level-hand .level-card') || document.getElementById('level-hand');
     const signalCard = document.querySelector('#level-signals .level-card') || document.getElementById('level-signals');
     const neuronCard = document.querySelector('#level-neuron .level-card') || document.getElementById('level-neuron');
+    const nucleusSection = document.getElementById('level-nucleus');
+    const dnaStack = document.querySelector('#level-dna .level-stack') || document.getElementById('level-dna');
     scrollKeys = [
       { y: top, z: 0 },
       { y: centre(handCard), z: 1 },
       { y: centre(signalCard), z: 2 },
       { y: centre(neuronCard), z: 3 },
-      { y: end, z: 3.14 },
+      { y: centre(nucleusSection), z: 4 },
+      { y: centre(dnaStack), z: 5 },
+      { y: end, z: 5.12 },
     ];
   }
 
@@ -862,6 +890,45 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     },
   });
 
+  // Where the journey ends the drawing dims to the page colour, and the
+  // animation stops (onToggle above). Linear in scroll, same scrub.
+  const dim = { p: 0 };
+  gsap.to(dim, {
+    p: 1,
+    ease: 'none',
+    scrollTrigger: {
+      trigger: journey,
+      start: 'bottom 98%',
+      end: 'bottom 45%',
+      scrub: 1,
+    },
+    onUpdate() {
+      if (playing) stage.style.setProperty('--journey-dim', (1 - dim.p).toFixed(3));
+    },
+  });
+
+  // Past the journey the drawing is hidden. At Contact it eases back to a
+  // faint whole hand. Linear in scroll, same scrub, no second zoom curve.
+  const contact = document.getElementById('contact');
+  const handBack = { p: 0 };
+  if (contact) {
+    gsap.to(handBack, {
+      p: 1,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: contact,
+        start: 'top 85%',
+        // Contact is near the foot of the page and may never reach the middle.
+        end: 'bottom bottom',
+        scrub: 1,
+      },
+      onUpdate() {
+        state.handBack = handBack.p;
+        stage.classList.toggle('is-hand', handBack.p > 0.04);
+      },
+    });
+  }
+
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   const onPointer = (event) => {
     if (tier === 'phone') return;
@@ -875,6 +942,7 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
   const samples = [];
   let elapsed = 0;
   let lastNow = performance.now();
+  let drawnHandBack = -1;
 
   function stepDown() {
     badWindows = 0;
@@ -951,29 +1019,61 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     const ln = lnOf(state.z);
     const handScale = frame.s0 * Math.exp(ln);
     const fibreScale = Math.exp(ln - 4.4);
-    const neuronScale = Math.exp(ln - 7);
+    const neuronScale = Math.exp(ln - LN_NEURON);
     const handT = settle(clamp(state.z, 0, 1));
     const spin = tier === 'desktop';
+    const nucleusScale = Math.exp(ln - LN_NUCLEUS);
+    const dnaScale = Math.exp(ln - LN_DNA);
+    // From the spike back to the nucleus, so the nucleus grows inside the cell
+    // rather than on the axon. Keyed to z. Settled at the neuron card (z = 3).
+    const intoCell = smoother(state.z, 3.02, 3.7);
+    const axon = neuronLevel.target;
+    const soma = neuronLevel.body || axon;
+    const neuronFocusX = axon[0] + (soma[0] - axon[0]) * intoCell;
+    const neuronFocusY = axon[1] + (soma[1] - axon[1]) * intoCell;
+    // Keeps the nucleus level's origin on the neuron's nucleus while the camera turns.
+    const stick = Math.exp(NUCLEUS_ZOOM) * (1 - intoCell);
     placeGroup(hand.group, handScale, handLevel.target[0] * handT, handLevel.target[1] * handT, spin);
     placeGroup(fibres.group, fibreScale, fibreLevel.target[0], fibreLevel.target[1], spin);
-    placeGroup(neuron.group, neuronScale, neuronLevel.target[0], neuronLevel.target[1], spin);
+    placeGroup(neuron.group, neuronScale, neuronFocusX, neuronFocusY, spin);
+    placeGroup(nucleus.group, nucleusScale, -(soma[0] - axon[0]) * stick, -(soma[1] - axon[1]) * stick, spin);
+    placeGroup(dna.group, dnaScale, dnaLevel.target[0], dnaLevel.target[1], false);
+    dna.group.rotation.x = elapsed * 0.45;
 
     const cssH = frame.height || 1;
-    const handPx = (cssH * 0.5 * hand.group.scale.x) / handLevel.still.unit;
+    let handPx = (cssH * 0.5 * hand.group.scale.x) / handLevel.still.unit;
     const fibrePx = (cssH * 0.5 * fibres.group.scale.x) / fibreLevel.still.unit;
     const neuronPx = (cssH * 0.5 * neuron.group.scale.x) / neuronLevel.still.unit;
-    // The palm-to-fibre zoom covers much more magnification than the other
-    // sections, so a blend keyed to magnification finishes early and z = 1.75
-    // already looks like the fibre card. Key that blend to z instead.
-    const handOpacity = 1 - smoother(state.z, 1.28, 2);
-    const fibreOpacity = smoother(state.z, 1.15, 1.98) * (1 - smoother(ln, 5.0, 6.7));
-    const neuronOpacity = smoother(ln, 4.7, 6.6);
-    const time = elapsed;
+    const nucleusPx = (cssH * 0.5 * nucleus.group.scale.x) / nucleusLevel.still.unit;
+    const dnaPx = (cssH * 0.5 * dna.group.scale.x) / dnaLevel.still.unit;
+    // Blends follow z. Magnification only drives size. The palm-to-fibre step
+    // is keyed to z because that zoom is much longer than the others.
+    let handOpacity = 1 - smoother(state.z, 1.28, 2);
+    let fibreOpacity = smoother(state.z, 1.15, 1.98) * (1 - smoother(ln, 5.0, 6.7));
+    let neuronOpacity = smoother(ln, 4.7, 6.6) * (1 - smoother(state.z, 3.28, 3.94));
+    let nucleusOpacity = smoother(state.z, 3.22, 3.88) * (1 - smoother(state.z, 4.15, 4.75));
+    let dnaOpacity = smoother(state.z, 4.18, 4.88);
+    let handBlur = smoother(state.z, 1.2, 1.85);
+    const atContact = state.handBack > 0.04 && !onScreen;
+    const time = atContact ? 0 : elapsed;
+    if (atContact) {
+      // The camera pulls back out of the palm to the whole hand. The same
+      // single ease as the zoom in, linear in scroll underneath.
+      const out = 1 - settle(state.handBack);
+      placeGroup(hand.group, frame.s0 * Math.exp(LN_KEYS[1].ln * out), handLevel.target[0] * out, handLevel.target[1] * out, false);
+      handPx = (cssH * 0.5 * hand.group.scale.x) / handLevel.still.unit;
+      handOpacity = state.handBack * 0.85;
+      handBlur = 0.15;
+      fibreOpacity = 0;
+      neuronOpacity = 0;
+      nucleusOpacity = 0;
+      dnaOpacity = 0;
+    }
     stage.dataset.zoom = state.z.toFixed(2);
     stage.dataset.mag = ln.toFixed(2);
 
     hand.lines.material.uniforms.uPxPerUnit.value = handPx;
-    hand.lines.material.uniforms.uBlur.value = smoother(state.z, 1.2, 1.85);
+    hand.lines.material.uniforms.uBlur.value = handBlur;
     hand.lines.material.uniforms.uOpacity.value = handOpacity;
     hand.lines.material.uniforms.uTime.value = time;
     fibres.lines.material.uniforms.uPxPerUnit.value = fibrePx;
@@ -981,9 +1081,17 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     fibres.lines.material.uniforms.uOpacity.value = fibreOpacity;
     fibres.lines.material.uniforms.uTime.value = time;
     neuron.lines.material.uniforms.uPxPerUnit.value = neuronPx;
-    neuron.lines.material.uniforms.uBlur.value = 1 - smoother(ln, 4.9, 6.6);
+    neuron.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(ln, 4.9, 6.6), smoother(state.z, 3.25, 3.85));
     neuron.lines.material.uniforms.uOpacity.value = neuronOpacity;
     neuron.lines.material.uniforms.uTime.value = time;
+    nucleus.lines.material.uniforms.uPxPerUnit.value = nucleusPx;
+    nucleus.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(state.z, 3.3, 3.95), smoother(state.z, 4.1, 4.7));
+    nucleus.lines.material.uniforms.uOpacity.value = nucleusOpacity;
+    nucleus.lines.material.uniforms.uTime.value = time;
+    dna.lines.material.uniforms.uPxPerUnit.value = dnaPx;
+    dna.lines.material.uniforms.uBlur.value = 1 - smoother(state.z, 4.25, 4.95);
+    dna.lines.material.uniforms.uOpacity.value = dnaOpacity;
+    dna.lines.material.uniforms.uTime.value = time;
     if (fibres.bands) {
       fibres.bands.material.uniforms.uOpacity.value = fibreOpacity;
       fibres.bands.material.uniforms.uTime.value = time;
@@ -991,6 +1099,7 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     dustMaterial.uniforms.uAnchor.value.set(frame.anchorX, frame.anchorY);
     dustMaterial.uniforms.uLn.value = ln;
     dustMaterial.uniforms.uTime.value = time;
+    dustMaterial.uniforms.uOpacity.value = dustBase * (state.handBack > 0.04 && !onScreen ? 0.25 : 1);
 
     renderer.setRenderTarget(sceneTarget);
     renderer.clear();
@@ -1013,7 +1122,20 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     elapsed += dt / 1000;
     pointer.x += (pointer.tx - pointer.x) * 0.06;
     pointer.y += (pointer.ty - pointer.y) * 0.06;
-    if (document.hidden || !onScreen) return;
+    if (document.hidden) return;
+    // A jump past the whole journey (a nav link) never toggles the trigger,
+    // so read where the scroll actually is.
+    const live = journeyTween.scrollTrigger;
+    if (live) onScreen = live.isActive;
+    if (!onScreen) {
+      // Past the journey nothing moves. At Contact the hand is drawn only
+      // while the scroll is still pulling the camera back.
+      if (state.handBack < 0.04 || state.handBack === drawnHandBack) return;
+      drawnHandBack = state.handBack;
+      draw();
+      return;
+    }
+    drawnHandBack = -1;
     noteFrame(dt);
     draw();
   }
@@ -1045,6 +1167,7 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
 
   function pause() {
     playing = false;
+    stage.style.removeProperty('--journey-dim');
     gsap.ticker.remove(tick);
     cardTriggers.forEach((trigger) => trigger.disable());
     clearCards();
@@ -1057,6 +1180,7 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     samples.length = 0;
     playing = true;
     lastNow = performance.now();
+    stage.style.setProperty('--journey-dim', (1 - dim.p).toFixed(3));
     cardTriggers.forEach((trigger) => trigger.enable());
     ScrollTrigger.refresh();
     gsap.ticker.remove(tick);

@@ -36,9 +36,11 @@
     caseStudy   Four parts, each a list of paragraphs. A paragraph that starts
                 with "- " becomes a bullet point.
     level       Optional. Puts the project on a glass card in the zoom at the
-                top of the page: "hand" (the whole hand) or "signals" (muscle
-                and nerve). Leave it out and the project only appears in the
-                Projects list. It always appears in the Projects list too.
+                top of the page: "hand" (the whole hand), "signals" (muscle
+                and nerve), "neuron" (one nerve cell) or "dna" (the helix
+                inside the nucleus). Leave it out and the project only
+                appears in the Projects list. It always appears in the
+                Projects list too.
 
   UNFINISHED NOTES
     Unfinished notes can be marked for a yellow highlight. None are in the
@@ -190,6 +192,7 @@ window.PORTFOLIO = {
     {
       id: "rnaseq-reanalysis",
       title: "RNA-seq reanalysis",
+      level: "dna",
       status: "progress",
       statusLabel: "",
       context: "",
@@ -218,6 +221,7 @@ window.PORTFOLIO = {
     {
       id: "localjobscout",
       title: "LocalJobScout CLI",
+      level: "dna",
       status: "shipped",
       statusLabel: "",
       context: "Personal tool · 2026 · Solo",

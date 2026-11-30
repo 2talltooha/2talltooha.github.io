@@ -39,9 +39,9 @@
     ['learned', 'What I learned and limitations'],
   ];
   var RESERVED_IDS = ['top', 'main', 'projects', 'research', 'experience', 'hackathons', 'about', 'contact', 'case',
-    'stage', 'journey', 'hero', 'level-hand', 'level-signals', 'level-neuron'];
+    'stage', 'journey', 'hero', 'level-hand', 'level-signals', 'level-neuron', 'level-nucleus', 'level-dna'];
   // The parts of the zoom at the top of the page, and the label each one shows.
-  var LEVEL_NAMES = { hand: 'Hand', signals: 'Nerve signals', neuron: 'Neuron' };
+  var LEVEL_NAMES = { hand: 'Hand', signals: 'Nerve signals', neuron: 'Neuron', dna: 'DNA' };
   var PLACEHOLDER = new RegExp('\\[' + 'PLACEHOLDER' + '[^\\]]*\\]', 'g');
 
   var warnings = [];
@@ -726,6 +726,17 @@
       new IntersectionObserver(function (entries) {
         stage.classList.toggle('is-idle', !entries[entries.length - 1].isIntersecting);
       }).observe(journey);
+
+      // Motion off: Contact shows the hand still. The animation does this itself.
+      var contact = doc.getElementById('contact');
+      if (contact) {
+        new IntersectionObserver(function (entries) {
+          if (root.getAttribute('data-journey') === 'on') return;
+          var on = entries.some(function (entry) { return entry.isIntersecting; });
+          stage.classList.toggle('is-hand', on);
+          if (on) stage.setAttribute('data-show', 'hand');
+        }, { threshold: 0.4 }).observe(contact);
+      }
     }
 
     if (motionToggle && canAnimate) {

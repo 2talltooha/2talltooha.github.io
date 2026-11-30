@@ -743,6 +743,11 @@ main,
   background: var(--paper);
 }
 
+/* Except Contact: the camera pulls back out to a faint whole hand behind it. */
+#contact.section {
+  background: transparent;
+}
+
 /* Divider: a rule with a short tremor-like burst near the right end.
    The rule sits on pixel row 12 so it lines up with the drawing. */
 .rule {
@@ -1734,10 +1739,28 @@ main,
   background:
     radial-gradient(ellipse 60% 70% at var(--stage-x) var(--stage-y), #0A191D 0%, rgba(6, 10, 13, 0) 100%),
     var(--paper);
+  /* The animation dims this to 0 as the journey ends (js/journey/scene.js). */
+  opacity: var(--journey-dim, 1);
+  transition: opacity 0.6s ease, visibility 0s linear 0s;
+}
+
+/* After the journey the drawing is put away: it fades, then stops being drawn. */
+/* With the animation on, the scroll drives the dim directly: no extra lag. */
+html[data-journey="on"] .stage:not(.is-idle) {
+  transition: none;
 }
 
 .stage.is-idle {
+  opacity: 0;
   visibility: hidden;
+  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+}
+
+/* Contact brings the hand back, faint, after the journey has been put away. */
+.stage.is-idle.is-hand {
+  visibility: visible;
+  opacity: 0.34;
+  transition: opacity 0.6s ease, visibility 0s linear 0s;
 }
 
 .still {
@@ -1772,7 +1795,9 @@ main,
 }
 
 .still--fibres,
-.still--neuron {
+.still--neuron,
+.still--nucleus,
+.still--dna {
   top: 0;
   left: 0;
   width: 100%;
@@ -1785,7 +1810,9 @@ main,
 .stage[data-show="hand"] .still--hand,
 .stage[data-show="palm"] .still--palm,
 .stage[data-show="fibres"] .still--fibres,
-.stage[data-show="neuron"] .still--neuron {
+.stage[data-show="neuron"] .still--neuron,
+.stage[data-show="nucleus"] .still--nucleus,
+.stage[data-show="dna"] .still--dna {
   opacity: 1;
 }
 
@@ -2002,6 +2029,15 @@ html[data-journey="on"] .level-panel {
   .level-stack {
     max-width: min(32rem, 46vw);
     margin-inline: 0;
+  }
+
+  #level-dna .level-stack {
+    max-width: min(44rem, 54vw);
+  }
+
+  #level-dna .level-slot {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
   }
 }
 

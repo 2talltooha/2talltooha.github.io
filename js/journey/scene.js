@@ -1046,11 +1046,12 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     const neuronPx = (cssH * 0.5 * neuron.group.scale.x) / neuronLevel.still.unit;
     const nucleusPx = (cssH * 0.5 * nucleus.group.scale.x) / nucleusLevel.still.unit;
     const dnaPx = (cssH * 0.5 * dna.group.scale.x) / dnaLevel.still.unit;
-    // Blends follow z. Magnification only drives size. The palm-to-fibre step
-    // is keyed to z because that zoom is much longer than the others.
+    // Every blend follows z. Magnification only drives size. The fibre-to-neuron
+    // marks are the z values where the old magnification keys fell, so the
+    // look is unchanged but the rule is the same everywhere.
     let handOpacity = 1 - smoother(state.z, 1.28, 2);
-    let fibreOpacity = smoother(state.z, 1.15, 1.98) * (1 - smoother(ln, 5.0, 6.7));
-    let neuronOpacity = smoother(ln, 4.7, 6.6) * (1 - smoother(state.z, 3.28, 3.94));
+    let fibreOpacity = smoother(state.z, 1.15, 1.98) * (1 - smoother(state.z, 2.25, 2.87));
+    let neuronOpacity = smoother(state.z, 2.13, 2.83) * (1 - smoother(state.z, 3.28, 3.94));
     let nucleusOpacity = smoother(state.z, 3.22, 3.88) * (1 - smoother(state.z, 4.15, 4.75));
     let dnaOpacity = smoother(state.z, 4.18, 4.88);
     let handBlur = smoother(state.z, 1.2, 1.85);
@@ -1077,11 +1078,11 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     hand.lines.material.uniforms.uOpacity.value = handOpacity;
     hand.lines.material.uniforms.uTime.value = time;
     fibres.lines.material.uniforms.uPxPerUnit.value = fibrePx;
-    fibres.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(state.z, 1.3, 2), smoother(ln, 5.1, 6.6));
+    fibres.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(state.z, 1.3, 2), smoother(state.z, 2.29, 2.83));
     fibres.lines.material.uniforms.uOpacity.value = fibreOpacity;
     fibres.lines.material.uniforms.uTime.value = time;
     neuron.lines.material.uniforms.uPxPerUnit.value = neuronPx;
-    neuron.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(ln, 4.9, 6.6), smoother(state.z, 3.25, 3.85));
+    neuron.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(state.z, 2.21, 2.83), smoother(state.z, 3.25, 3.85));
     neuron.lines.material.uniforms.uOpacity.value = neuronOpacity;
     neuron.lines.material.uniforms.uTime.value = time;
     nucleus.lines.material.uniforms.uPxPerUnit.value = nucleusPx;

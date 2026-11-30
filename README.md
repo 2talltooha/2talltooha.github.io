@@ -144,7 +144,7 @@ Demo GIFs and short `.mp4` / `.webm` clips work in gallery slots (keep GIFs unde
 
 ## The zoom
 
-Scrolling the top of the page pushes the camera from a line drawing of a hand into the muscle and nerve. The text, cards and links are ordinary HTML on top of one fixed canvas. Nothing about the projects is drawn into the picture.
+Scrolling the top of the page pushes the camera from a line drawing of a hand into the muscle and nerve, then into one neuron. The text, cards and links are ordinary HTML on top of one fixed canvas. Nothing about the projects is drawn into the picture.
 
 - **Motion off.** The header has a Motion switch once the animation can run. "Reduce motion", a data-saver connection, or a phone that cannot keep the frame rate up all get the still drawings instead, and the 3D libraries are not downloaded. The choice is remembered on this browser.
 - **Stills.** `node tools/make-stills.mjs` rewrites `assets/img/stills/` from `js/journey/shapes.js`. Run it after changing a drawing. It prints the palm position the CSS needs (`--palm-x` and `--palm-y` in `css/style.css`).

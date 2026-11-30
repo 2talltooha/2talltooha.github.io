@@ -121,6 +121,7 @@
     <img class="still still--hand" src="assets/img/stills/hand.svg" alt="" width="1000" height="1000" decoding="async">
     <img class="still still--palm" src="assets/img/stills/hand.svg" alt="" width="1000" height="1000" decoding="async">
     <img class="still still--fibres" data-src="assets/img/stills/fibres.svg" alt="" width="1600" height="1000" decoding="async">
+    <img class="still still--neuron" data-src="assets/img/stills/neuron.svg" alt="" width="1600" height="1000" decoding="async">
     <canvas class="stage-canvas" id="stage-canvas"></canvas>
     <div class="stage-shade"></div>
   </div>
@@ -160,7 +161,7 @@
     <!--
       THE ZOOM JOURNEY
       One drawing sits behind this part of the page and zooms in as you scroll:
-      the hand, then the muscle and nerve inside it. Everything you can read is
+      the hand, then the muscle and nerve inside it, then one neuron. Everything you can read is
       ordinary HTML on top of the drawing. The project cards are built from
       data/projects.js: a project with `level: "hand"` appears in the hand part.
     -->
@@ -254,6 +255,15 @@
           </div>
           <figcaption>Fig. 1 · A breathing trace with a 12-second pause, the kind of event <a href="#stillwave">Stillwave</a> looks for. Illustrative, not recorded data.</figcaption>
         </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================== ZOOM 3 · NEURON ========================== -->
+    <section class="level" id="level-neuron" data-still="neuron">
+      <div class="container">
+        <div class="level-stack">
+          <div class="level-slot" data-level="neuron"></div>
         </div>
       </div>
     </section>
@@ -519,7 +529,7 @@
     <div class="container footer-inner">
       <p>Taha El Ghadi · Waterloo, Ontario</p>
       <p id="last-updated" hidden>Last updated <time id="last-updated-time"></time></p>
-      <p>Plain HTML, CSS and JavaScript. <a href="https://github.com/2talltooha/2talltooha.github.io">Source on GitHub</a>.</p>
+      <p>Plain HTML, CSS and JavaScript, with Three.js and GSAP for the zoom animation. <a href="https://github.com/2talltooha/2talltooha.github.io">Source on GitHub</a>.</p>
     </div>
   </footer>
 

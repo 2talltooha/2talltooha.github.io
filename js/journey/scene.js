@@ -5,7 +5,8 @@
     0  the hand fills the hero
     1  the camera has settled on the base of the thumb (the tremor card)
     2  the camera has settled on the muscle and the nerve (the Stillwave card)
-  Later levels extend the same line: a neuron at 3, DNA at 4.
+    3  the camera has settled on one neuron (the Aegis card)
+  Later levels extend the same line: DNA at 4.
 
   z follows the page scroll. Between those marks the magnification eases, and
   the value itself eases a little behind the scroll so it never steps.
@@ -51,10 +52,12 @@ const LN_KEYS = [
   { z: 0, ln: 0 },
   { z: 1, ln: 0.62 },
   { z: 2, ln: 4.4 },
+  { z: 3, ln: 7 },
 ];
 
 const TEAL = [0.184, 0.827, 0.788];
 const PALE = [0.835, 1.0, 0.973];
+const HOT = [1, 0.345, 0.816];
 
 const LINE_VERT = `
 uniform vec2 uViewport;
@@ -68,6 +71,7 @@ attribute float aU;
 attribute vec4 aParams;
 attribute vec4 aPulse;
 attribute float aAlpha;
+attribute float aHot;
 
 varying float vAcross;
 varying float vWidth;
@@ -77,6 +81,7 @@ varying float vSeed;
 varying float vU;
 varying float vAlpha;
 varying vec4 vPulse;
+varying float vHot;
 
 vec2 toScreen(vec3 p) {
   vec4 clip = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
@@ -114,6 +119,7 @@ void main() {
   vU = aU;
   vAlpha = aAlpha;
   vPulse = aPulse;
+  vHot = aHot;
 
   vec2 screen = curr + miter * sidePx;
   vec2 ndc = (screen / uViewport) * 2.0 - 1.0;
@@ -127,6 +133,7 @@ uniform float uOpacity;
 uniform float uBlur;
 uniform vec3 uTeal;
 uniform vec3 uPale;
+uniform vec3 uHot;
 
 varying float vAcross;
 varying float vWidth;
@@ -136,9 +143,10 @@ varying float vSeed;
 varying float vU;
 varying float vAlpha;
 varying vec4 vPulse;
+varying float vHot;
 
-float pulsePeak(float distanceAlong) {
-  return exp(-max(distanceAlong, 0.0) / 0.22) * exp(-max(-distanceAlong, 0.0) / 0.04);
+float pulsePeak(float distanceAlong, float tail, float lead) {
+  return exp(-max(distanceAlong, 0.0) / tail) * exp(-max(-distanceAlong, 0.0) / lead);
 }
 
 void main() {
@@ -150,17 +158,21 @@ void main() {
   float intensity = core * (0.35 + 0.65 * vGlow) + halo * 0.55;
   intensity *= mix(1.0, 0.4, uBlur);
 
+  float bump = 0.0;
   if (vPulse.w > 0.0 && vPulse.z > 0.0 && vPulse.x > 0.0) {
     float span = vPulse.z * vPulse.x;
     float head = vPulse.z * mod(uTime + vPulse.y, vPulse.x);
-    float bump = max(pulsePeak(head - vU), pulsePeak(head + span - vU));
-    intensity += bump * vPulse.w * (0.65 + 0.35 * core);
+    float tail = vHot > 0.5 ? 0.28 : 0.22;
+    float lead = vHot > 0.5 ? 0.055 : 0.04;
+    bump = max(pulsePeak(head - vU, tail, lead), pulsePeak(head + span - vU, tail, lead));
+    intensity += bump * vPulse.w * (0.65 + 0.35 * core) * (1.0 - vHot);
   }
 
   float shimmer = 0.94 + 0.06 * sin(uTime * 0.6 + vSeed * 40.0);
   vec3 colour = mix(uTeal, uPale, clamp(vTone, 0.0, 1.0));
-  float alpha = intensity * shimmer * vAlpha * uOpacity;
-  gl_FragColor = vec4(colour * alpha * 2.4, 1.0);
+  vec3 rgb = colour * intensity * shimmer * vAlpha * uOpacity;
+  rgb += uHot * bump * vPulse.w * vHot * shimmer * vAlpha * uOpacity * (0.9 + 0.45 * core);
+  gl_FragColor = vec4(rgb * 2.4, 1.0);
 }
 `;
 
@@ -365,7 +377,7 @@ function additiveMaterial(uniforms, vertexShader, fragmentShader) {
   });
 }
 
-function pushVertex(buffers, point, prev, next, side, arc, params, pulse, alpha, z) {
+function pushVertex(buffers, point, prev, next, side, arc, params, pulse, alpha, z, hot) {
   buffers.position.push(point[0], point[1], z);
   buffers.prev.push(prev[0], prev[1], z);
   buffers.next.push(next[0], next[1], z);
@@ -374,16 +386,18 @@ function pushVertex(buffers, point, prev, next, side, arc, params, pulse, alpha,
   buffers.params.push(params[0], params[1], params[2], params[3]);
   buffers.pulse.push(pulse.period, pulse.phase, pulse.speed, pulse.strength);
   buffers.alpha.push(alpha);
+  buffers.hot.push(hot);
 }
 
 function ribbonGeometry(level) {
   const buffers = {
-    position: [], prev: [], next: [], side: [], arc: [], params: [], pulse: [], alpha: [], index: [],
+    position: [], prev: [], next: [], side: [], arc: [], params: [], pulse: [], alpha: [], hot: [], index: [],
   };
   const quiet = { period: 1, phase: 0, speed: 0, strength: 0 };
 
   level.lines.forEach((line, lineIndex) => {
     const points = line.points;
+    if (line.stillOnly) return;
     if (!points || points.length < 2) return;
     if (!line.alpha.some((value) => value > 0.02)) return;
     const style = LINE_STYLES[line.kind] || LINE_STYLES.outline;
@@ -399,7 +413,7 @@ function ribbonGeometry(level) {
       const prev = line.closed ? points[(i - 1 + count) % count] : points[Math.max(i - 1, 0)];
       const next = line.closed ? points[(i + 1) % count] : points[Math.min(i + 1, count - 1)];
       for (const side of [-1, 1]) {
-        pushVertex(buffers, points[i], prev, next, side, lengths[i], params, pulse, line.alpha[i], line.z || 0);
+        pushVertex(buffers, points[i], prev, next, side, lengths[i], params, pulse, line.alpha[i], line.z || 0, line.hot ? 1 : 0);
       }
     }
     const segments = line.closed ? count : count - 1;
@@ -467,6 +481,7 @@ function geometryFrom(buffers) {
   geometry.setAttribute('aParams', new BufferAttribute(new Float32Array(buffers.params), 4));
   geometry.setAttribute('aPulse', new BufferAttribute(new Float32Array(buffers.pulse), 4));
   geometry.setAttribute('aAlpha', new BufferAttribute(new Float32Array(buffers.alpha), 1));
+  geometry.setAttribute('aHot', new BufferAttribute(new Float32Array(buffers.hot), 1));
   return geometry;
 }
 
@@ -528,9 +543,10 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
 
   const handLevel = LEVEL_BUILDERS.hand();
   const fibreLevel = LEVEL_BUILDERS.fibres();
+  const neuronLevel = LEVEL_BUILDERS.neuron();
   const handUnit = handLevel.still.unit / handLevel.still.height;
 
-  const sharedColour = { uTeal: { value: TEAL }, uPale: { value: PALE } };
+  const sharedColour = { uTeal: { value: TEAL }, uPale: { value: PALE }, uHot: { value: HOT } };
 
   function lineMaterial() {
     return additiveMaterial({
@@ -541,6 +557,7 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
       uOpacity: { value: 1 },
       uTeal: sharedColour.uTeal,
       uPale: sharedColour.uPale,
+      uHot: sharedColour.uHot,
     }, LINE_VERT, LINE_FRAG);
   }
 
@@ -572,6 +589,10 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     fibres.bands = { mesh, material };
   }
   scene.add(fibres.group);
+
+  const neuron = { group: new Group(), lines: makeLines(neuronLevel), bands: null, level: neuronLevel };
+  neuron.group.add(neuron.lines.mesh);
+  scene.add(neuron.group);
 
   const dustSeeds = new Float32Array(dustCount * 3);
   const dustRng = makeRng(71);
@@ -712,6 +733,7 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     measureFrame();
     hand.lines.material.uniforms.uViewport.value.set(cssW, cssH);
     fibres.lines.material.uniforms.uViewport.value.set(cssW, cssH);
+    neuron.lines.material.uniforms.uViewport.value.set(cssW, cssH);
     dustMaterial.uniforms.uPixelRatio.value = ratio;
     finalMaterial.uniforms.uAspect.value = cssW / cssH;
   }
@@ -723,7 +745,8 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     { y: 0, z: 0 },
     { y: 1, z: 1 },
     { y: 2, z: 2 },
-    { y: 3, z: 2.14 },
+    { y: 3, z: 3 },
+    { y: 4, z: 3.14 },
   ];
 
   function measureScroll() {
@@ -736,11 +759,13 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     };
     const handCard = document.querySelector('#level-hand .level-card') || document.getElementById('level-hand');
     const signalCard = document.querySelector('#level-signals .level-card') || document.getElementById('level-signals');
+    const neuronCard = document.querySelector('#level-neuron .level-card') || document.getElementById('level-neuron');
     scrollKeys = [
       { y: top, z: 0 },
       { y: centre(handCard), z: 1 },
       { y: centre(signalCard), z: 2 },
-      { y: top + journey.offsetHeight, z: 2.14 },
+      { y: centre(neuronCard), z: 3 },
+      { y: top + journey.offsetHeight, z: 3.14 },
     ];
   }
 
@@ -909,16 +934,20 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     const ln = lnOf(state.z, ease);
     const handScale = frame.s0 * Math.exp(ln);
     const fibreScale = Math.exp(ln - 4.4);
+    const neuronScale = Math.exp(ln - 7);
     const handT = ease(clamp(state.z, 0, 1));
     const spin = tier === 'desktop';
     placeGroup(hand.group, handScale, handLevel.target[0] * handT, handLevel.target[1] * handT, spin);
     placeGroup(fibres.group, fibreScale, fibreLevel.target[0], fibreLevel.target[1], spin);
+    placeGroup(neuron.group, neuronScale, neuronLevel.target[0], neuronLevel.target[1], spin);
 
     const cssH = frame.height || 1;
     const handPx = (cssH * 0.5 * hand.group.scale.x) / handLevel.still.unit;
     const fibrePx = (cssH * 0.5 * fibres.group.scale.x) / fibreLevel.still.unit;
+    const neuronPx = (cssH * 0.5 * neuron.group.scale.x) / neuronLevel.still.unit;
     const handOpacity = 1 - smoother(ln, 1.0, 2.35);
-    const fibreOpacity = smoother(ln, 1.05, 2.7);
+    const fibreOpacity = smoother(ln, 1.05, 2.7) * (1 - smoother(ln, 5.05, 6.4));
+    const neuronOpacity = smoother(ln, 5.15, 6.55);
     const time = elapsed;
     stage.dataset.zoom = state.z.toFixed(2);
 
@@ -927,9 +956,13 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     hand.lines.material.uniforms.uOpacity.value = handOpacity;
     hand.lines.material.uniforms.uTime.value = time;
     fibres.lines.material.uniforms.uPxPerUnit.value = fibrePx;
-    fibres.lines.material.uniforms.uBlur.value = 1 - smoother(ln, 1.15, 3.1);
+    fibres.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(ln, 1.15, 3.1), smoother(ln, 5.0, 6.35));
     fibres.lines.material.uniforms.uOpacity.value = fibreOpacity;
     fibres.lines.material.uniforms.uTime.value = time;
+    neuron.lines.material.uniforms.uPxPerUnit.value = neuronPx;
+    neuron.lines.material.uniforms.uBlur.value = 1 - smoother(ln, 5.2, 6.7);
+    neuron.lines.material.uniforms.uOpacity.value = neuronOpacity;
+    neuron.lines.material.uniforms.uTime.value = time;
     if (fibres.bands) {
       fibres.bands.material.uniforms.uOpacity.value = fibreOpacity;
       fibres.bands.material.uniforms.uTime.value = time;

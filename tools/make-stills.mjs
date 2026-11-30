@@ -135,8 +135,7 @@ function buildStill(level) {
 
   // Colours. With a fade, each colour becomes a gradient that goes clear.
   const paints = new Map();
-  const paintFor = (tone) => {
-    const colour = toneColour(tone);
+  const paintFor = (colour) => {
     if (!level.fade) return colour;
     if (!paints.has(colour)) {
       const id = 'p' + paints.size;
@@ -189,7 +188,7 @@ function buildStill(level) {
     const style = LINE_STYLES[kind];
     const id = 'k-' + kind;
     defs.push(`<path id="${id}" d="${kinds.get(kind).join('')}"/>`);
-    const paint = paintFor(style.tone);
+    const paint = paintFor(style.colour || toneColour(style.tone));
     const layers = GLOW.map((layer) => {
       const strokeWidth = round1(style.width * layer.times);
       const opacity = Math.min(1, layer.opacity * (layer.times === 1 ? 0.25 + 0.75 * style.glow : style.glow));

@@ -39,9 +39,9 @@
     ['learned', 'What I learned and limitations'],
   ];
   var RESERVED_IDS = ['top', 'main', 'projects', 'research', 'experience', 'hackathons', 'about', 'contact', 'case',
-    'stage', 'journey', 'hero', 'level-hand', 'level-signals'];
+    'stage', 'journey', 'hero', 'level-hand', 'level-signals', 'level-neuron'];
   // The parts of the zoom at the top of the page, and the label each one shows.
-  var LEVEL_NAMES = { hand: 'Hand', signals: 'Nerve signals' };
+  var LEVEL_NAMES = { hand: 'Hand', signals: 'Nerve signals', neuron: 'Neuron' };
   var PLACEHOLDER = new RegExp('\\[' + 'PLACEHOLDER' + '[^\\]]*\\]', 'g');
 
   var warnings = [];

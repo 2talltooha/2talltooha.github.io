@@ -831,6 +831,209 @@ export function buildFibres() {
 }
 
 /* ------------------------------------------------------------------------
+   LEVEL 2: ONE NEURON
+   A soma and its dendrites, then an axon running to a synapse. The action
+   potential travels from the soma to the axon terminal and crosses the gap.
+   The next cell is only hinted at, and it does not fire: magenta is the
+   signal of this neuron alone.
+   ------------------------------------------------------------------------ */
+
+export function buildNeuron() {
+  const rng = makeRng(41);
+  const lines = [];
+
+  const push = (kind, points, options = {}) => {
+    if (!points || points.length < 2) return;
+    const fade = options.alpha == null ? 1 : options.alpha;
+    lines.push({
+      kind,
+      closed: !!options.closed,
+      z: options.z || 0,
+      alpha: points.map(() => fade),
+      points,
+      pulse: options.pulse || null,
+      hot: !!options.hot,
+      stillOnly: !!options.stillOnly,
+    });
+  };
+
+  const SOMA = [-1.22, 0.04];
+  const somaRx = 0.4;
+  const somaRy = 0.33;
+  push('soma', ellipse(SOMA, somaRx, somaRy, 0.2, 52, [0.035, 0.6, 0.025, 1.4]), { closed: true, z: 0.01 });
+  push('nucleus', ellipse([SOMA[0] - 0.03, SOMA[1] + 0.015], 0.125, 0.105, 0.5, 28), { closed: true, z: 0.02 });
+  push('nucleus', ellipse([SOMA[0] + 0.02, SOMA[1] + 0.04], 0.032, 0.028, 0, 12), { closed: true, z: 0.03 });
+
+  // Dendrites leave the cell body and split. They stay off the axon, which
+  // runs out of the right side.
+  const grow = (origin, angle, length, depth) => {
+    const steps = 6;
+    const raw = [origin];
+    let x = origin[0];
+    let y = origin[1];
+    let ang = angle;
+    for (let i = 1; i <= steps; i++) {
+      ang += (rng() - 0.5) * 0.4;
+      x += Math.cos(ang) * (length / steps);
+      y += Math.sin(ang) * (length / steps);
+      raw.push([x, y]);
+    }
+    const curve = spline(raw, 0.03);
+    push('dendrite', curve, { z: 0.004 });
+    if (depth <= 0 || length < 0.28) return;
+    const tip = curve[curve.length - 1];
+    grow(tip, ang - 0.55, length * 0.62, depth - 1);
+    if (rng() > 0.22) grow(tip, ang + 0.5, length * 0.54, depth - 1);
+  };
+
+  [
+    { angle: Math.PI * 0.72, length: 0.7, depth: 2 },
+    { angle: Math.PI * 0.96, length: 0.78, depth: 2 },
+    { angle: Math.PI * 1.18, length: 0.66, depth: 2 },
+    { angle: Math.PI * 0.5, length: 0.42, depth: 1 },
+    { angle: Math.PI * 1.4, length: 0.46, depth: 1 },
+  ].forEach((root) => {
+    grow(
+      [SOMA[0] + Math.cos(root.angle) * somaRx * 0.9, SOMA[1] + Math.sin(root.angle) * somaRy * 0.9],
+      root.angle,
+      root.length,
+      root.depth,
+    );
+  });
+
+  // Axon, listed from the hillock toward the terminal so the pulse runs that way.
+  const axon = spline([
+    [-0.8, 0.02],
+    [-0.38, 0.16],
+    [0.08, -0.12],
+    [0.55, 0.12],
+    [1.02, -0.04],
+    [1.42, 0.1],
+    [1.78, 0.0],
+  ], 0.035);
+  const axonLength = pathLength(axon);
+  const period = 2.7;
+  const speed = axonLength / 1.15;
+  const phase = 0.35;
+  push('axon', axon, { z: 0.02, hot: true, pulse: { period, phase, speed, strength: 1 } });
+
+  // A frozen magenta segment for the still picture. The animation draws the
+  // traveling pulse instead, so this line is not sent to the canvas.
+  const spike = subpath(axon, 0.4, 0.56);
+  push('spike', spike, { z: 0.03, stillOnly: true });
+
+  // Myelin: short sheaths with gaps where the membrane is bare.
+  const spans = [];
+  let cursor = axonLength * 0.12;
+  while (cursor < axonLength * 0.86) {
+    const end = Math.min(cursor + 0.34, axonLength * 0.86);
+    if (end - cursor > 0.1) spans.push([cursor, end]);
+    cursor += 0.46;
+  }
+  spans.forEach(([from, to]) => {
+    const piece = subpath(axon, from / axonLength, to / axonLength);
+    push('sheath', offsetCurve(piece, 0.05), { z: 0.015 });
+    push('sheath', offsetCurve(piece, -0.05), { z: 0.015 });
+  });
+
+  const tip = axon[axon.length - 1];
+  const heading = normalize(sub(tip, axon[axon.length - 5]));
+  const baseAngle = Math.atan2(heading[1], heading[0]);
+  const arrive = phase - axonLength / speed;
+  const boutons = [];
+
+  [[-0.62, 0.26], [-0.05, 0.3], [0.52, 0.24]].forEach(([turn, reach]) => {
+    const ang = baseAngle + turn;
+    const mid = add(tip, [Math.cos(ang) * reach * 0.45, Math.sin(ang) * reach * 0.45]);
+    const end = add(tip, [Math.cos(ang) * reach, Math.sin(ang) * reach]);
+    const branch = spline([tip, mid, end], 0.025);
+    const flash = { period, phase: arrive, speed: 0.22, strength: 1 };
+    push('terminal', branch, { z: 0.03, hot: true, pulse: flash });
+    push('bouton', ellipse(end, 0.042, 0.034, ang, 14), { closed: true, z: 0.04, hot: true, pulse: flash });
+    const across = add(end, [Math.cos(ang) * 0.07, Math.sin(ang) * 0.07]);
+    push('terminal', [end, across], { z: 0.04, hot: true, pulse: { period, phase: arrive - 0.08, speed: 0.2, strength: 0.9 } });
+    boutons.push({ end, across, ang });
+  });
+
+  // The next cell: one dendrite with a spine aimed at each bouton, teal only.
+  const far = [2.35, 0.05];
+  push('post', spline([[2.15, 0.72], [2.02, 0.28], far, [2.08, -0.28], [2.22, -0.7]], 0.04), { z: 0 });
+  boutons.forEach((bouton) => {
+    const spine = add(bouton.across, [Math.cos(bouton.ang) * 0.05, Math.sin(bouton.ang) * 0.05]);
+    push('post', spline([spine, lerp2(spine, far, 0.55), far], 0.03), { z: 0.005 });
+  });
+
+  // Pull the whole cell in so the soma, the axon and the synapse fit beside the card.
+  const compact = (point) => [point[0] * 0.36, point[1] * 0.44];
+  lines.forEach((line) => {
+    line.points = line.points.map(compact);
+  });
+
+  // The pulse speed is a length, so measure it on the drawing the screen actually shows.
+  const drawnAxon = lines.find((line) => line.kind === 'axon');
+  const travel = 1.45;
+  drawnAxon.pulse.speed = pathLength(drawnAxon.points) / travel;
+  const flashAt = drawnAxon.pulse.phase - travel;
+  lines.forEach((line) => {
+    if (!line.hot || !line.pulse || line === drawnAxon) return;
+    line.pulse.phase = flashAt - (line.points.length < 4 ? 0.08 : 0);
+    line.pulse.period = drawnAxon.pulse.period;
+  });
+
+  const target = compact(pointAt(axon, 0.52));
+  const unit = 460;
+  return {
+    id: 'neuron',
+    lines,
+    bands: [],
+    target,
+    fade: null,
+    still: {
+      width: 1600,
+      height: 1000,
+      centre: [1184 - target[0] * unit, 500 + target[1] * unit],
+      unit,
+    },
+  };
+}
+
+// The part of a curve between two fractions of its length, 0 to 1.
+function subpath(points, from, to) {
+  const total = pathLength(points) || 1;
+  const start = total * from;
+  const end = total * to;
+  const out = [];
+  let walked = 0;
+  for (let i = 1; i < points.length; i++) {
+    const seg = dist(points[i - 1], points[i]);
+    const next = walked + seg;
+    if (next >= start && walked <= end && seg > 0) {
+      if (!out.length) out.push(lerp2(points[i - 1], points[i], Math.max(0, (start - walked) / seg)));
+      if (next <= end) out.push(points[i]);
+      else {
+        out.push(lerp2(points[i - 1], points[i], (end - walked) / seg));
+        break;
+      }
+    }
+    walked = next;
+  }
+  return out;
+}
+
+function pointAt(points, fraction) {
+  const piece = subpath(points, fraction, Math.min(fraction + 0.002, 1));
+  return piece[0] || points[0];
+}
+
+function offsetCurve(points, distance) {
+  return points.map((point, i) => {
+    const prev = points[Math.max(i - 1, 0)];
+    const next = points[Math.min(i + 1, points.length - 1)];
+    return add(point, scale(perp(normalize(sub(next, prev))), distance));
+  });
+}
+
+/* ------------------------------------------------------------------------
    How each kind of line is drawn. Shared by the animation and the stills.
      width: core width in CSS pixels      glow: brightness, 0 to 1
      tone:  0 = teal, 1 = pale cyan-white
@@ -854,9 +1057,14 @@ export const LINE_STYLES = {
   axon: { width: 1.3, glow: 0.95, tone: 0.65 },
   terminal: { width: 1.1, glow: 0.9, tone: 0.65 },
   bouton: { width: 1.1, glow: 1.0, tone: 0.8 },
+  soma: { width: 1.35, glow: 0.72, tone: 0.22 },
+  dendrite: { width: 1.05, glow: 0.5, tone: 0.3 },
+  spike: { width: 2.4, glow: 1, tone: 0, colour: '#FF58D0' },
+  post: { width: 1.05, glow: 0.4, tone: 0.12 },
 };
 
 export const LEVEL_BUILDERS = {
   hand: buildHand,
   fibres: buildFibres,
+  neuron: buildNeuron,
 };

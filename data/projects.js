@@ -116,6 +116,7 @@ window.PORTFOLIO = {
     {
       id: "aegis",
       title: "Aegis",
+      level: "neuron",
       status: "award",
       statusLabel: "Market Master Award",
       context: "OpenClaw Hack Toronto · May 2026",

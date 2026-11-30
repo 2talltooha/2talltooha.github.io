@@ -2,7 +2,7 @@
 
 A single-page personal site: biology student who builds things for health.
 
-Plain HTML, CSS and JavaScript. No build step, no npm packages. Hosts free on GitHub Pages at **https://2talltooha.github.io/**. The zoom at the top of the page uses Three.js and GSAP, loaded from a CDN only when the animation runs.
+Plain HTML, CSS and JavaScript. No build step, no npm packages. Hosts free on GitHub Pages at **https://tahaelghadi.com/** (custom domain set by the `CNAME` file; keep it). The zoom at the top of the page uses Three.js and GSAP, loaded from a CDN only when the animation runs.
 
 ---
 
@@ -154,7 +154,7 @@ Scrolling the top of the page pushes the camera from a line drawing of a hand in
 
 - Palette: paper `#060A0D`, ink `#E8F1F2`, muted `#93A4A8`, accent `#4FE3D4`.
 - Type: Source Serif 4 for text, IBM Plex Mono for labels and tags (self-hosted, SIL Open Font License; licence texts sit in `assets/fonts/`).
-- Case studies open in a panel with a shareable hash, e.g. `https://2talltooha.github.io/#stillwave`.
+- Case studies open in a panel with a shareable hash, e.g. `https://tahaelghadi.com/#stillwave`.
 - The hand, the muscle and the breathing trace are illustrative, not to scale and not recorded data. The page says so.
 
 ---

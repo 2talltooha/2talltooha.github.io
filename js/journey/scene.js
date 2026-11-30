@@ -556,7 +556,10 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
   let pixelCap = tier === 'phone' ? 1.5 : 2;
   let bloomOn = tier === 'desktop';
   let userInsists = !!insist;
-  const dustCount = tier === 'phone' ? 90 : 220;
+  // Phones: fewer particles, no bloom (allocateTargets), a lower pixel cap.
+  const dustCount = tier === 'phone' ? 50 : 220;
+  // Frames per check. A phone that cannot keep up is caught sooner.
+  const sampleWindow = tier === 'phone' ? 60 : 90;
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.05, 50);
@@ -956,7 +959,8 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
       resize();
       return;
     }
-    if (pixelCap > 0.75) {
+    // A phone goes to the still drawings rather than to a blurry canvas.
+    if (pixelCap > 0.75 && tier !== 'phone') {
       pixelCap = 0.75;
       resize();
       return;
@@ -970,7 +974,7 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
   function noteFrame(dt) {
     if (elapsed < 2.5 || document.hidden) return;
     samples.push(dt);
-    if (samples.length < 90) return;
+    if (samples.length < sampleWindow) return;
     const sorted = samples.slice().sort((a, b) => a - b);
     samples.length = 0;
     const p90 = sorted[Math.floor(sorted.length * 0.9)];

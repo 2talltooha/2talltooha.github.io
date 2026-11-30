@@ -347,12 +347,13 @@ const smoother = (value, from, to) => {
   return t * t * (3 - 2 * t);
 };
 
-// Slows the zoom onto a card and away from it. The ends keep moving: a plain
-// in-out curve stops dead, and stacking two of them was the jump between levels.
-// Halfway in is halfway out, so the midpoint of a section is the midpoint of the zoom.
-function settle(t) {
+// Slows the zoom onto a card and away from it. The ends keep moving.
+// Halfway in is halfway out. `straight` is how much of the step stays linear:
+// a long step (palm into the fibres) rushes if the curve is allowed to peak.
+function settle(t, straight) {
   const curved = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
-  return curved * 0.65 + t * 0.35;
+  const linear = straight == null ? 0.35 : straight;
+  return curved * (1 - linear) + t * linear;
 }
 
 function lnOf(z) {
@@ -361,8 +362,9 @@ function lnOf(z) {
     const a = LN_KEYS[i - 1];
     const b = LN_KEYS[i];
     if (z <= b.z) {
-      const t = settle((z - a.z) / (b.z - a.z));
-      return a.ln + (b.ln - a.ln) * t;
+      const span = b.ln - a.ln;
+      const t = settle((z - a.z) / (b.z - a.z), span > 2 ? 0.82 : 0.35);
+      return a.ln + span * t;
     }
   }
   const last = LN_KEYS[LN_KEYS.length - 1];
@@ -960,19 +962,22 @@ export function startScene({ gsap, ScrollTrigger, insist, onFail }) {
     const handPx = (cssH * 0.5 * hand.group.scale.x) / handLevel.still.unit;
     const fibrePx = (cssH * 0.5 * fibres.group.scale.x) / fibreLevel.still.unit;
     const neuronPx = (cssH * 0.5 * neuron.group.scale.x) / neuronLevel.still.unit;
-    const handOpacity = 1 - smoother(ln, 1.6, 3.8);
-    const fibreOpacity = smoother(ln, 1.15, 3.4) * (1 - smoother(ln, 5.0, 6.7));
+    // The palm-to-fibre zoom covers much more magnification than the other
+    // sections, so a blend keyed to magnification finishes early and z = 1.75
+    // already looks like the fibre card. Key that blend to z instead.
+    const handOpacity = 1 - smoother(state.z, 1.28, 2);
+    const fibreOpacity = smoother(state.z, 1.15, 1.98) * (1 - smoother(ln, 5.0, 6.7));
     const neuronOpacity = smoother(ln, 4.7, 6.6);
     const time = elapsed;
     stage.dataset.zoom = state.z.toFixed(2);
     stage.dataset.mag = ln.toFixed(2);
 
     hand.lines.material.uniforms.uPxPerUnit.value = handPx;
-    hand.lines.material.uniforms.uBlur.value = smoother(ln, 1.4, 3.6);
+    hand.lines.material.uniforms.uBlur.value = smoother(state.z, 1.2, 1.85);
     hand.lines.material.uniforms.uOpacity.value = handOpacity;
     hand.lines.material.uniforms.uTime.value = time;
     fibres.lines.material.uniforms.uPxPerUnit.value = fibrePx;
-    fibres.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(ln, 1.4, 3.5), smoother(ln, 5.1, 6.6));
+    fibres.lines.material.uniforms.uBlur.value = Math.max(1 - smoother(state.z, 1.3, 2), smoother(ln, 5.1, 6.6));
     fibres.lines.material.uniforms.uOpacity.value = fibreOpacity;
     fibres.lines.material.uniforms.uTime.value = time;
     neuron.lines.material.uniforms.uPxPerUnit.value = neuronPx;

@@ -2,8 +2,8 @@
   Loads the zoom animation.
 
   js/main.js adds this file only when the animation is actually going to run.
-  With motion off, "reduce motion" on, or a data-saver connection, this file
-  is never requested, so Three.js and GSAP are never downloaded.
+  With motion off or "reduce motion" on, this file is never requested, so
+  Three.js and GSAP are never downloaded.
 
   It reports back through window.PORTFOLIO_JOURNEY, which main.js set up:
     ready({ pause, resume })   the first frame is on screen

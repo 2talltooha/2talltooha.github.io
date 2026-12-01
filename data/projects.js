@@ -35,6 +35,13 @@
     note        Optional highlighted box, shown on the card and in the case study.
     caseStudy   Four parts, each a list of paragraphs. A paragraph that starts
                 with "- " becomes a bullet point.
+    teaser      Optional. The one sentence shown on the project's glass card in
+                the zoom. Without it, the first sentence of `hook` is used.
+    facts       Optional. Short labelled lines at the top of the case study:
+                [{ label: "Paper", value: "..." }, ...]
+    results     Optional. Adds a "First results" part to the case study:
+                { image: { src, alt, caption }, link: { label, url } }.
+                Leave src and url "" and it says there are no results yet.
     level       Optional. Puts the project on a glass card in the zoom at the
                 top of the page: "hand" (the whole hand), "signals" (muscle
                 and nerve), "neuron" (one nerve cell) or "dna" (the helix
@@ -42,9 +49,13 @@
                 appears in the Projects list. It always appears in the
                 Projects list too.
 
+  PICTURES THAT ARE NOT THERE YET
+    A path can be written before the file exists. Until the file is added,
+    the picture simply does not show.
+
   UNFINISHED NOTES
-    Unfinished notes can be marked for a yellow highlight. None are in the
-    page right now.
+    A note in square brackets and capitals, such as [PAPER TITLE], gets a
+    yellow highlight and is counted in the bar you see while previewing.
 
   QUOTES
     To put a double quote inside text, write \" (backslash, then the quote).
@@ -78,19 +89,25 @@ window.PORTFOLIO = {
       status: "shipped",
       statusLabel: "",
       context: "Hack Western 13 · Nov 2026 · Solo",
-      hook: "A bedside orb that tracks breathing during sleep with 60 GHz radar and flags possible pauses, with nothing to wear and no camera. It advanced through all three judging rounds at Hack Western 13.",
-      role: "Built solo: the wiring, ESP32 firmware, FastAPI server, detection logic, web dashboard and 3D-printed orb. It made it through all three judging rounds.",
+      teaser: "A bedside radar orb that tracks breathing during sleep and flags possible pauses, with nothing to wear and no camera.",
+      hook: "The radar's built-in apnea counter stayed at 0 during deliberate breath holds, so I investigated what the sensor actually measured and built my own breathing-dip detector. It caught 8 of 8 breath holds with 1 false alert in a 15-minute test on myself. Stillwave is the bedside orb it runs in: 60 GHz radar, nothing to wear and no camera.",
+      role: "Built solo: the wiring, ESP32 firmware, FastAPI server, detection logic, web dashboard and 3D-printed orb. It advanced through all three judging rounds at Hack Western 13.",
       tags: ["ESP32", "60 GHz mmWave radar", "C++ (Arduino)", "Python", "FastAPI"],
       links: [
         { label: "GitHub", url: "https://github.com/2talltooha/stillwave" },
         { label: "Devpost", url: "https://devpost.com/software/stillwave-z1tdqo" },
       ],
+      // Both pictures stay hidden until their files are added.
       image: {
-        src: "",
-        alt: "The Stillwave orb on a bedside table.",
+        src: "assets/img/projects/stillwave-orb.jpg",
+        alt: "The Stillwave orb.",
       },
       gallery: [
-        { src: "", alt: "", caption: "" },
+        {
+          src: "assets/img/projects/stillwave-report.png",
+          alt: "Screenshot of the morning report Stillwave sends after a night.",
+          caption: "The morning report: a short plain-language summary of the night.",
+        },
       ],
       caseStudy: {
         problem: [
@@ -99,7 +116,7 @@ window.PORTFOLIO = {
         built: [
           "Stillwave is a bedside unit: an ESP32 reading a DFRobot C1001 60 GHz mmWave radar, inside an orb I designed and 3D-printed. A FastAPI server saves every session to CSV and streams breathing rate and sleep state to a live web dashboard over WebSockets.",
           "Ten minutes after I get up, it sends a short plain-language summary of the night to my phone. Gemini writes the summary under guardrails, so it describes the night and never diagnoses.",
-          "I built it solo at Hack Western 13 in November 2026, and it made it through all three judging rounds.",
+          "I built it solo at Hack Western 13 in November 2026.",
         ],
         how: [
           "The radar sits about a metre from the bed. From its readings the server labels each moment as nobody, moving, breathing or paused.",
@@ -122,6 +139,7 @@ window.PORTFOLIO = {
       status: "award",
       statusLabel: "Market Master Award",
       context: "OpenClaw Hack Toronto · May 2026",
+      teaser: "A WhatsApp medication agent: a patient sends a photo or a text, and a caregiver sees the structured record.",
       hook: "A medication support agent that lives in WhatsApp: a patient sends a photo of a medication or a text, and a caregiver sees the structured record on a dashboard.",
       role: "Team member on a 6-person team. First hackathon. Contributed to the idea, parts of the backend and frontend, and the pitch and demo.",
       tags: ["FastAPI", "Twilio (WhatsApp)", "Claude vision", "SQLite", "React"],
@@ -155,6 +173,7 @@ window.PORTFOLIO = {
       status: "progress",
       statusLabel: "",
       context: "In progress · Solo",
+      teaser: "In progress: ESP32 firmware that filters 4-8 Hz hand tremor out of IMU readings before they drive a servo.",
       hook: "In progress. ESP32 firmware that fuses IMU accelerometer and gyro data and applies a 4th-order Butterworth low-pass filter to remove 4-8 Hz hand tremor before driving a servo. Proof of concept for a bench-mounted assistive soldering arm for people with tremor.",
       role: "Solo. In progress.",
       tags: ["ESP32", "C++", "MPU-6500 IMU", "OLED", "Python", "NumPy", "Matplotlib"],
@@ -196,6 +215,7 @@ window.PORTFOLIO = {
       status: "progress",
       statusLabel: "",
       context: "",
+      teaser: "In progress: reanalysing a public RNA-seq dataset with DESeq2 and comparing against the original paper.",
       hook: "In progress: reanalysing a public RNA-seq dataset with DESeq2 and comparing against the original paper.",
       role: "",
       tags: ["R", "DESeq2"],
@@ -207,10 +227,21 @@ window.PORTFOLIO = {
       gallery: [
         { src: "", alt: "", caption: "" },
       ],
+      // Fill in the bracketed notes. They show highlighted while you preview.
+      facts: [
+        { label: "Paper", value: "[PAPER TITLE]" },
+        { label: "Dataset", value: "[ACCESSION]" },
+        { label: "Comparison I'm reproducing", value: "[COMPARISON]" },
+        { label: "Method", value: "DESeq2 in R" },
+        { label: "Status", value: "In progress" },
+      ],
+      // A plot or a notebook link, once there is one.
+      results: {
+        image: { src: "", alt: "", caption: "" },
+        link: { label: "Notebook", url: "" },
+      },
       caseStudy: {
-        problem: [
-          "In progress: reanalysing a public RNA-seq dataset with DESeq2 and comparing against the original paper.",
-        ],
+        problem: [],
         built: [],
         how: [],
         learned: [],
@@ -225,6 +256,7 @@ window.PORTFOLIO = {
       status: "shipped",
       statusLabel: "",
       context: "Personal tool · 2026 · Solo",
+      teaser: "A command-line tool that ranks job postings against my résumé and checks drafted cover letters for claims it doesn't support.",
       hook: "A Python command-line tool that scrapes job boards, scores each posting against my résumé and drafts cover letters that are checked for claims my résumé doesn't support.",
       role: "Solo: the scrapers, the scoring, the cover-letter validator and a 577-test suite.",
       tags: ["Python", "TF-IDF", "SQLite", "Playwright", "pytest"],

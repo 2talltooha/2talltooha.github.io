@@ -1515,6 +1515,16 @@ main,
   margin-top: 1.75rem;
 }
 
+/* Short labelled facts at the top of a case study (the RNA-seq one) */
+.case-spec {
+  max-width: 40rem;
+  margin-top: 1.5rem;
+}
+
+.case-section-body .case-media {
+  margin-top: 0;
+}
+
 .case-media img,
 .case-media video {
   width: 100%;
@@ -1850,6 +1860,16 @@ html[data-journey="on"] .stage .still {
   width: 100%;
   height: 100%;
   background: rgba(6, 10, 13, 0.62);
+  transition: background-color 0.6s ease;
+}
+
+/* Phones and tablets: the hand sits right behind the intro text, so it is
+   dimmed further while the intro is on screen. */
+@media (max-width: 63.99rem) {
+  .stage:not([data-show]) .stage-shade,
+  .stage[data-show="hand"] .stage-shade {
+    background-color: rgba(6, 10, 13, 0.8);
+  }
 }
 
 .journey {
@@ -1860,17 +1880,19 @@ html[data-journey="on"] .stage .still {
 .journey::after {
   content: "";
   display: block;
-  height: 24vh;
+  height: 16vh;
   background: linear-gradient(to bottom, rgba(6, 10, 13, 0), var(--paper));
 }
 
 /* One part of the zoom. The space above and below the card is what gives
-   the camera room to move between parts. */
+   the camera room to move between parts. Each part is about half a screen
+   shorter than it used to be (135vh), so the whole zoom takes about half the
+   scrolling; the cards are short now (a name and one sentence). */
 .level {
   display: flex;
   align-items: center;
-  min-height: 135vh;
-  padding-block: 14vh;
+  min-height: 66vh;
+  padding-block: 8vh;
 }
 
 .level-stack {

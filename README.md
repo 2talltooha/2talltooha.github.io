@@ -146,7 +146,7 @@ Demo GIFs and short `.mp4` / `.webm` clips work in gallery slots (keep GIFs unde
 
 Scrolling the top of the page pushes the camera from a line drawing of a hand into the muscle and nerve, then into one neuron, the nucleus, and a DNA helix. The text, cards and links are ordinary HTML on top of one fixed canvas. Nothing about the projects is drawn into the picture.
 
-- **Motion off.** The header has a Motion switch once the animation can run. "Reduce motion", a data-saver connection, or a phone that cannot keep the frame rate up all get the still drawings instead, and the 3D libraries are not downloaded. The choice is remembered on this browser.
+- **Motion off.** The animation is on by default. The header has a Motion switch once the animation can run. "Reduce motion", or a phone that cannot keep the frame rate up, gets the still drawings instead, and the 3D libraries are not downloaded. The switch's choice is remembered on this browser (under `portfolio-motion-v2`; choices saved before motion became the default are ignored).
 - **Stills.** `node tools/make-stills.mjs` rewrites `assets/img/stills/` from `js/journey/shapes.js`. Run it after changing a drawing. It prints the palm position the CSS needs (`--palm-x` and `--palm-y` in `css/style.css`).
 - **Libraries.** Three.js 0.187.0 (`three.module.js` and `three.core.js`) and GSAP 3.15.1 (`gsap.min.js` and `ScrollTrigger.min.js`), pinned in `index.html` and `js/journey/boot.js`. Each file has a sha384 fingerprint, so a file that arrives changed is refused and the still drawings stay. To move to a newer version: change the version in those two places, download the files, recompute `sha384` (base64), and replace the fingerprints. There is no build step.
 

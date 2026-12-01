@@ -42,7 +42,8 @@
     'stage', 'journey', 'hero', 'level-hand', 'level-signals', 'level-neuron', 'level-nucleus', 'level-dna'];
   // The parts of the zoom at the top of the page, and the label each one shows.
   var LEVEL_NAMES = { hand: 'Hand', signals: 'Nerve signals', neuron: 'Neuron', dna: 'DNA' };
-  var PLACEHOLDER = new RegExp('\\[' + 'PLACEHOLDER' + '[^\\]]*\\]', 'g');
+  // An unfinished note is a bracketed note in capitals, such as [PAPER TITLE].
+  var PLACEHOLDER = /\[(?:PLACEHOLDER[^\]]*|[A-Z][A-Z0-9 ,.'\/&-]{2,})\]/g;
 
   var warnings = [];
   var emptySlots = 0;
@@ -188,18 +189,37 @@
       el('p', { text: note.text }));
   }
 
-  function mediaNode(item, width, height, lazy) {
-    if (/\.(mp4|webm)(\?.*)?$/i.test(item.src)) {
-      return el('video', { src: item.src, controls: true, playsinline: true, preload: 'metadata', 'aria-label': item.alt || null });
+  // A picture whose file is missing removes itself (and its frame), so a path
+  // can be written in the data file before the file is added.
+  function hideMissing(event) {
+    var node = event.target;
+    var frame = node.closest ? node.closest('figure, .card-media') : null;
+    var gone = frame || node;
+    var holder = gone.parentNode;
+    var card = node.closest ? node.closest('.card') : null;
+    if (holder) holder.removeChild(gone);
+    if (card && !card.querySelector('.card-media')) card.classList.remove('has-media');
+    if (holder && holder.classList && holder.classList.contains('case-media') && !holder.querySelector('figure') && holder.parentNode) {
+      holder.parentNode.removeChild(holder);
     }
-    return el('img', {
-      src: item.src,
-      alt: item.alt || '',
-      width: width,
-      height: height,
-      loading: lazy ? 'lazy' : null,
-      decoding: 'async',
-    });
+  }
+
+  function mediaNode(item, width, height, lazy) {
+    var node;
+    if (/\.(mp4|webm)(\?.*)?$/i.test(item.src)) {
+      node = el('video', { src: item.src, controls: true, playsinline: true, preload: 'metadata', 'aria-label': item.alt || null });
+    } else {
+      node = el('img', {
+        src: item.src,
+        alt: item.alt || '',
+        width: width,
+        height: height,
+        loading: lazy ? 'lazy' : null,
+        decoding: 'async',
+      });
+    }
+    node.addEventListener('error', hideMissing);
+    return node;
   }
 
   // An empty, labelled box that says which picture goes here. Local preview only.
@@ -257,23 +277,27 @@
     return card;
   }
 
-  // The glass card a project gets in the zoom. Same facts as its card in the
-  // Projects list, without the picture, and the text can be selected.
+  // The first sentence of a text, for when a project has no `teaser`.
+  function firstSentence(text) {
+    var match = /^[\s\S]*?[.!?](?=\s|$)/.exec(String(text || '').trim());
+    return match ? match[0] : String(text || '').trim();
+  }
+
+  // The glass card a project gets in the zoom: the name and one sentence,
+  // linking to its full card in the Projects list. Role, tools and details
+  // stay on that card.
   function renderLevelCard(project, number) {
     var titleId = 'level-title-' + project.id;
+    var target = '#card-' + project.id;
+    var line = project.teaser || firstSentence(project.hook);
     return el('article', { class: 'level-panel level-card', id: 'level-card-' + project.id, 'aria-labelledby': titleId },
       el('div', { class: 'level-kicker' },
-        el('span', { class: 'level-name' }, pad(number) + ' \u00B7 ' + LEVEL_NAMES[project.level]),
-        badge(project)),
-      el('h2', { class: 'level-title', id: titleId }, typeset(project.title)),
-      project.context ? el('p', { class: 'card-context', text: project.context }) : null,
-      project.hook ? el('p', { class: 'card-hook', text: project.hook }) : null,
-      noteBox(project.note),
-      roleLine(project.role),
-      tagList(project.tags),
+        el('span', { class: 'level-name' }, pad(number) + ' \u00B7 ' + LEVEL_NAMES[project.level])),
+      el('h2', { class: 'level-title', id: titleId },
+        el('a', { href: target }, typeset(project.title))),
+      line ? el('p', { class: 'card-hook', text: line }) : null,
       el('div', { class: 'level-foot' },
-        el('a', { class: 'text-link level-open', href: '#' + project.id, 'aria-describedby': titleId }, 'Read the case study', icon('i-arrow')),
-        linkRow(project.links, project.title)));
+        el('a', { class: 'text-link level-open', href: target, 'aria-describedby': titleId }, 'See the project', icon('i-arrow'))));
   }
 
   function renderTool(tool) {
@@ -362,6 +386,47 @@
     return wrap;
   }
 
+  // Short labelled facts at the top of a case study: [{ label, value }, ...]
+  function factList(facts) {
+    var live = (facts || []).filter(function (fact) { return fact && fact.label && fact.value; });
+    if (!live.length) return null;
+    var list = el('dl', { class: 'spec case-spec' });
+    live.forEach(function (fact) {
+      list.appendChild(el('div', null,
+        el('dt', null, typeset(fact.label)),
+        el('dd', { text: fact.value })));
+    });
+    return list;
+  }
+
+  // "First results": a picture and/or a link once there is one. Until then
+  // the section says so, and a labelled slot shows on your own computer.
+  function resultsSection(results, number) {
+    if (!results) return null;
+    var body = el('div', { class: 'case-section-body' });
+    var hasImage = results.image && results.image.src;
+    var hasLink = results.link && results.link.url;
+    if (hasImage) {
+      body.appendChild(el('div', { class: 'case-media' },
+        el('figure', null,
+          mediaNode(results.image, 1600, 1000, false),
+          results.image.caption ? el('figcaption', { text: results.image.caption }) : null)));
+    }
+    if (hasLink) body.appendChild(linkRow([results.link], 'first results'));
+    if (!hasImage && !hasLink) {
+      body.appendChild(el('p', { text: results.empty || 'None yet. The analysis is in progress.' }));
+      if (isLocal) {
+        body.appendChild(slot([
+          'Results slot · a plot (1600 × 1000 px) or a notebook link',
+          'Set results.image.src or results.link.url in data/projects.js',
+        ]));
+      }
+    }
+    return el('section', { class: 'case-section' },
+      el('h3', null, el('span', { class: 'step' }, pad(number)), ' ', 'First results'),
+      body);
+  }
+
   // A paragraph that starts with "- " becomes a bullet point.
   function sectionBody(paragraphs) {
     var body = el('div', { class: 'case-section-body' });
@@ -402,6 +467,7 @@
       noteBox(project.note));
     if (facts.childNodes.length) article.appendChild(facts);
 
+    append(article, factList(project.facts));
     append(article, caseMedia(project));
 
     var sections = el('div', { class: 'case-sections' });
@@ -412,6 +478,7 @@
         el('h3', null, el('span', { class: 'step' }, pad(step + 1)), ' ', part[1]),
         sectionBody(paragraphs)));
     });
+    append(sections, resultsSection(project.results, sections.childNodes.length + 1));
     if (sections.childNodes.length) article.appendChild(sections);
 
     var previous = projects[index - 1];
@@ -545,7 +612,8 @@
     var walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     var found = [];
     while (walker.nextNode()) {
-      if (walker.currentNode.nodeValue.indexOf('[' + 'PLACEHOLDER') !== -1) found.push(walker.currentNode);
+      PLACEHOLDER.lastIndex = 0;
+      if (PLACEHOLDER.test(walker.currentNode.nodeValue)) found.push(walker.currentNode);
     }
     found.forEach(function (node) {
       staticPlaceholders += (node.nodeValue.match(PLACEHOLDER) || []).length;
@@ -607,7 +675,9 @@
 
   // 3c. The still pictures and the animation. See the notes in css/style.css, section 14.
   if (stage && journey) {
-    var MOTION_KEY = 'portfolio-motion';
+    // "-v2": motion became the default in this version, so a saved "off" from
+    // before is no longer read. New choices are remembered under this key.
+    var MOTION_KEY = 'portfolio-motion-v2';
     var motionItem = doc.getElementById('motion-item');
     var motionToggle = doc.getElementById('motion-toggle');
     var motionState = doc.getElementById('motion-state');
@@ -652,8 +722,10 @@
       'WebGL2RenderingContext' in window &&
       !!window.requestAnimationFrame && canWatch;
 
-    // Your own choice comes first, then the device's "reduce motion" and
-    // "data saver" settings. ?motion=off or ?motion=on in the address
+    // Motion is on by default. A choice made with the Motion switch comes
+    // first; without one, the device's "reduce motion" setting gets the
+    // stills. A device that could not keep up earlier in this visit also
+    // stays on the stills. ?motion=off or ?motion=on in the address
     // overrides all of it for one visit.
     var wantsMotion = function () {
       var forced = /[?&]motion=(on|off)\b/.exec(location.search);
@@ -661,7 +733,6 @@
       var saved = readSetting('localStorage', MOTION_KEY);
       if (saved === 'on' || saved === 'off') return saved === 'on';
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-      if (navigator.connection && navigator.connection.saveData) return false;
       if (readSetting('sessionStorage', MOTION_KEY + '-slow')) return false;
       return true;
     };

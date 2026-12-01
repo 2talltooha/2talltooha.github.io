@@ -213,10 +213,10 @@ window.PORTFOLIO = {
       title: "RNA-seq reanalysis",
       level: "dna",
       status: "progress",
-      statusLabel: "",
+      statusLabel: "Planned",
       context: "",
-      teaser: "In progress: reanalysing a public RNA-seq dataset with DESeq2 and comparing against the original paper.",
-      hook: "In progress: reanalysing a public RNA-seq dataset with DESeq2 and comparing against the original paper.",
+      teaser: "Planned: a reanalysis of a public RNA-seq dataset with DESeq2, comparing against the original paper.",
+      hook: "Planned: a reanalysis of a public RNA-seq dataset with DESeq2, comparing against the original paper.",
       role: "",
       tags: ["R", "DESeq2"],
       links: [],
@@ -233,7 +233,7 @@ window.PORTFOLIO = {
         { label: "Dataset", value: "[ACCESSION]" },
         { label: "Comparison I'm reproducing", value: "[COMPARISON]" },
         { label: "Method", value: "DESeq2 in R" },
-        { label: "Status", value: "In progress" },
+        { label: "Status", value: "Planned" },
       ],
       // A plot or a notebook link, once there is one.
       results: {
@@ -258,7 +258,7 @@ window.PORTFOLIO = {
       context: "Personal tool · 2026 · Solo",
       teaser: "A command-line tool that ranks job postings against my résumé and checks drafted cover letters for claims it doesn't support.",
       hook: "A Python command-line tool that scrapes job boards, scores each posting against my résumé and drafts cover letters that are checked for claims my résumé doesn't support.",
-      role: "Solo: the scrapers, the scoring, the cover-letter validator and a 577-test suite.",
+      role: "Solo: the scrapers, the scoring, the cover-letter validator and a 700+ test suite.",
       tags: ["Python", "TF-IDF", "SQLite", "Playwright", "pytest"],
       links: [
         { label: "GitHub", url: "https://github.com/2talltooha/localjobscout-cli" },
@@ -285,7 +285,7 @@ window.PORTFOLIO = {
           "Cover letters come from a template or from Claude. Either way, a validator checks the letter against a list of claims my résumé doesn't support, such as a certification or lab experience I don't have, and flags them before I read the draft.",
         ],
         learned: [
-          "The test suite has 577 tests. The scraper tests run against saved HTML fixtures instead of live sites.",
+          "The test suite has 700+ tests. The scraper tests run against saved HTML fixtures instead of live sites.",
           "Limits: a scraper breaks whenever its site changes its HTML. LinkedIn and Indeed often block automated requests, and then the tool returns nothing for them. TF-IDF matches words, not meaning, so a posting that describes my skills in different words scores low. And the validator only catches the kinds of claims on its list. It reduces invented qualifications. It can't rule them out.",
           "The idea I'd reuse elsewhere: check generated text against a source of truth before a person reads it.",
         ],

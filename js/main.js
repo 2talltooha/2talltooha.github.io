@@ -388,7 +388,13 @@
 
   // Short labelled facts at the top of a case study: [{ label, value }, ...]
   function factList(facts) {
-    var live = (facts || []).filter(function (fact) { return fact && fact.label && fact.value; });
+    // A fact still holding a bracketed note such as [PAPER TITLE] is left out
+    // for visitors. It shows, highlighted, only on your own computer.
+    var live = (facts || []).filter(function (fact) {
+      if (!fact || !fact.label || !fact.value) return false;
+      PLACEHOLDER.lastIndex = 0;
+      return isLocal || !PLACEHOLDER.test(String(fact.value));
+    });
     if (!live.length) return null;
     var list = el('dl', { class: 'spec case-spec' });
     live.forEach(function (fact) {
@@ -400,12 +406,13 @@
   }
 
   // "First results": a picture and/or a link once there is one. Until then
-  // the section says so, and a labelled slot shows on your own computer.
+  // visitors see nothing, and a labelled slot shows on your own computer.
   function resultsSection(results, number) {
     if (!results) return null;
-    var body = el('div', { class: 'case-section-body' });
     var hasImage = results.image && results.image.src;
     var hasLink = results.link && results.link.url;
+    if (!hasImage && !hasLink && !isLocal) return null;
+    var body = el('div', { class: 'case-section-body' });
     if (hasImage) {
       body.appendChild(el('div', { class: 'case-media' },
         el('figure', null,
@@ -414,7 +421,7 @@
     }
     if (hasLink) body.appendChild(linkRow([results.link], 'first results'));
     if (!hasImage && !hasLink) {
-      body.appendChild(el('p', { text: results.empty || 'None yet. The analysis is in progress.' }));
+      body.appendChild(el('p', { text: results.empty || 'None yet.' }));
       if (isLocal) {
         body.appendChild(slot([
           'Results slot · a plot (1600 × 1000 px) or a notebook link',

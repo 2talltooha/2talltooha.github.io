@@ -173,9 +173,9 @@ window.PORTFOLIO = {
       status: "progress",
       statusLabel: "",
       context: "In progress · Solo",
-      teaser: "In progress: ESP32 firmware that filters 4-8 Hz hand tremor out of IMU readings before they drive a servo.",
-      hook: "In progress. ESP32 firmware that fuses IMU accelerometer and gyro data and applies a 4th-order Butterworth low-pass filter to remove 4-8 Hz hand tremor before driving a servo. Proof of concept for a bench-mounted assistive soldering arm for people with tremor.",
-      role: "Solo. In progress.",
+      teaser: "ESP32 firmware that filters 4-8 Hz hand tremor out of IMU readings before they drive a servo.",
+      hook: "ESP32 firmware that fuses IMU accelerometer and gyro data and applies a 4th-order Butterworth low-pass filter to remove 4-8 Hz hand tremor before driving a servo. Proof of concept for a bench-mounted assistive soldering arm for people with tremor.",
+      role: "Solo.",
       tags: ["ESP32", "C++", "MPU-6500 IMU", "OLED", "Python", "NumPy", "Matplotlib"],
       links: [
         { label: "GitHub", url: "https://github.com/2talltooha/tremor-stabilizer" },
@@ -193,7 +193,7 @@ window.PORTFOLIO = {
       ],
       caseStudy: {
         problem: [
-          "In progress. A proof of concept for a bench-mounted assistive soldering arm for people with tremor.",
+          "A proof of concept for a bench-mounted assistive soldering arm for people with tremor.",
         ],
         built: [
           "ESP32 firmware that fuses MPU-6500 accelerometer and gyro data, then applies a 4th-order Butterworth low-pass filter to remove 4-8 Hz hand tremor before driving a servo.",
